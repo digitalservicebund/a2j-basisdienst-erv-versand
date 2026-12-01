@@ -10,11 +10,19 @@ import {
 } from "./send-message.ts";
 
 async function main() {
-  await loadMountedSecrets();
+  await loadMountedSecrets("/etc/secrets");
+  await loadMountedSecrets("/etc/amqp-credentials");
 
   const connection = await amqp.connect(
-    process.env["AMQP_URL"] ?? "amqp://localhost:5671",
+    process.env["uri"] ?? "amqp://localhost:5671",
+    {
+      credentials: amqp.credentials.plain(
+        process.env["username"]!,
+        process.env["password"]!,
+      ),
+    },
   );
+
   const channel = await connection.createChannel();
   const requestsExchangeName = "requests";
   const requestsQueueName = "requests";
@@ -47,11 +55,11 @@ if (import.meta.main) {
   main();
 }
 
-export async function loadMountedSecrets(secretsDir = "/etc/secrets") {
-  for (const name of await readdir(secretsDir).catch(() => [])) {
+export async function loadMountedSecrets(mountPath: string) {
+  for (const name of await readdir(mountPath).catch(() => [])) {
     if (!name.startsWith(".")) {
       process.env[name] ??= (
-        await readFile(join(secretsDir, name), "utf8")
+        await readFile(join(mountPath, name), "utf8")
       ).trim();
     }
   }
