@@ -21,19 +21,8 @@ async function main() {
   });
 
   const channel = await connection.createChannel();
-  const requestsExchangeName = "requests";
   const requestsQueueName = "requests";
   const repliesExchangeName = "replies";
-
-  await channel.assertExchange(requestsExchangeName, "direct");
-  await channel.assertQueue(requestsQueueName);
-  await channel.bindQueue(
-    requestsQueueName,
-    requestsExchangeName,
-    requestsQueueName,
-  );
-
-  await channel.assertExchange(repliesExchangeName, "direct");
 
   const vibilia = vibiliaAdapter(
     new URL(process.env["VIBILIA_BASE_URL"]!),
@@ -42,7 +31,6 @@ async function main() {
   );
 
   await consumeMessages(vibilia, channel, {
-    requestsExchange: requestsExchangeName,
     requestsQueue: requestsQueueName,
     repliesExchange: repliesExchangeName,
   });
@@ -80,22 +68,11 @@ export async function consumeMessages(
   vibilia: VibiliaAdapter,
   channel: Channel,
   brokerTopology: {
-    requestsExchange: string;
     requestsQueue: string;
     repliesExchange: string;
   },
   abortSignal?: AbortSignal,
 ) {
-  await channel.assertExchange(brokerTopology.requestsExchange, "direct");
-  await channel.assertQueue(brokerTopology.requestsQueue);
-  await channel.bindQueue(
-    brokerTopology.requestsQueue,
-    brokerTopology.requestsExchange,
-    brokerTopology.requestsQueue,
-  );
-
-  await channel.assertExchange(brokerTopology.repliesExchange, "direct");
-
   const context: MessageHandlerContext = {
     vibilia,
     channel,
