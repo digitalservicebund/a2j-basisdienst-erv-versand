@@ -11,17 +11,14 @@ import {
 
 async function main() {
   await loadMountedSecrets("/etc/secrets");
-  await loadMountedSecrets("/etc/amqp-credentials");
+  const credentials = await readAmqpCredentials();
 
-  const connection = await amqp.connect(
-    process.env["uri"] ?? "amqp://localhost:5671",
-    {
-      credentials: amqp.credentials.plain(
-        process.env["username"]!,
-        process.env["password"]!,
-      ),
-    },
-  );
+  const connection = await amqp.connect(credentials.uri, {
+    credentials: amqp.credentials.plain(
+      credentials.username,
+      credentials.password,
+    ),
+  });
 
   const channel = await connection.createChannel();
   const requestsExchangeName = "requests";
@@ -63,6 +60,20 @@ export async function loadMountedSecrets(mountPath: string) {
       ).trim();
     }
   }
+}
+
+async function readAmqpCredentials(): Promise<AmqpCredentials> {
+  return {
+    uri: await readFile("/etc/amqp-credentials/uri", "utf8"),
+    username: await readFile("/etc/amqp-credentials/username", "utf8"),
+    password: await readFile("/etc/amqp-credentials/password", "utf8"),
+  };
+}
+
+interface AmqpCredentials {
+  uri: string;
+  username: string;
+  password: string;
 }
 
 export async function consumeMessages(
