@@ -247,7 +247,7 @@ function publishReply(
 ) {
   context.channel.publish(
     context.repliesExchange,
-    `replies.${userId}`,
+    userId,
     Buffer.from(JSON.stringify(reply)),
     {
       contentType: options.contentType ?? "application/json",
