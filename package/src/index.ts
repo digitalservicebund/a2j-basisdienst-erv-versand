@@ -84,29 +84,11 @@ export async function consumeMessages(
     (message) => {
       console.log(`Received message of type: '${message?.properties.type}'`);
       switch (message?.properties.type) {
-        case "send-example-egvp-message":
-          handleSendExampleEgvpMessage(
-            context,
-            message,
-            "example-egvp-message-sent",
-          );
-          break;
         case "de.justiz.basisdienst.erv.send-egvp-example-message.v1":
-          handleSendExampleEgvpMessage(
-            context,
-            message,
-            "de.justiz.basisdienst.erv.egvp-message-sent.v1",
-          );
-          break;
-        case "send-egvp-message":
-          handleSendEgvpMessage(context, message, "egvp-message-sent");
+          handleSendExampleEgvpMessage(context, message);
           break;
         case "de.justiz.basisdienst.erv.send-egvp-message.v1":
-          handleSendEgvpMessage(
-            context,
-            message,
-            "de.justiz.basisdienst.erv.egvp-message-sent.v1",
-          );
+          handleSendEgvpMessage(context, message);
           break;
         default:
           console.error("Unknown message type:", message?.properties.type);
@@ -129,9 +111,6 @@ export async function consumeMessages(
 async function handleSendExampleEgvpMessage(
   context: MessageHandlerContext,
   message: Message | null,
-  replyType:
-    | "example-egvp-message-sent"
-    | "de.justiz.basisdienst.erv.egvp-message-sent.v1",
 ): Promise<void> {
   if (message === null) {
     console.error("Why was there a 'null' message?");
@@ -158,7 +137,7 @@ async function handleSendExampleEgvpMessage(
     const reply: ExampleEgvpMessageSent = { messageId };
 
     publishReply(context, userId, reply, {
-      type: replyType,
+      type: "de.justiz.basisdienst.erv.egvp-message-sent.v1",
       correlationId: message.properties.correlationId,
     });
     console.log(`Reply message published for ${userId}`);
@@ -173,9 +152,6 @@ async function handleSendExampleEgvpMessage(
 async function handleSendEgvpMessage(
   context: MessageHandlerContext,
   message: Message | null,
-  replyType:
-    | "egvp-message-sent"
-    | "de.justiz.basisdienst.erv.egvp-message-sent.v1",
 ): Promise<void> {
   if (message === null) {
     console.error("Why was there a 'null' message?");
@@ -222,7 +198,7 @@ async function handleSendEgvpMessage(
     const reply: EgvpMessageSent = { messageId };
 
     publishReply(context, userId, reply, {
-      type: replyType,
+      type: "de.justiz.basisdienst.erv.egvp-message-sent.v1",
       correlationId: message.properties.correlationId,
     });
     console.log(`Reply message published for ${userId}`);
