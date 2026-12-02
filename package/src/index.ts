@@ -146,6 +146,23 @@ async function handleSendExampleEgvpMessage(
     console.log("Requests message acknowledged");
   } catch (error) {
     console.error("Failed to handle message:", error);
+
+    publishReply(
+      context,
+      userId,
+      {
+        type: "https://schemas.service.justiz.de/basisdienst/erv/problems/unknown-problem",
+        title: "Unknown Problem",
+        detail: "No details provided by prototype",
+      },
+      {
+        type: "de.justiz.basisdienst.erv.send-egvp-message-failed.v1",
+        contentType: "application/problem+json",
+        correlationId: message.properties.correlationId,
+      },
+    );
+
+    context.channel.ack(message);
   }
 }
 
@@ -167,32 +184,16 @@ async function handleSendEgvpMessage(
 
   try {
     const request = parseSendEgvpMessage(message);
+
     console.log("Message payload parsed");
-    let messageId: MessageID;
-    try {
-      messageId = await sendMessage(
-        request.receiver,
-        context.vibilia,
-        request.xjustizMessage,
-        request.attachments,
-      );
-    } catch (error) {
-      console.error("Failed to handle message:", error);
-      const reply: UnknownProblem = {
-        type: "https://schemas.service.justiz.de/basisdienst/erv/problems/unknown-problem",
-        title: "Unknown Problem",
-        detail: "The message could not be sent due to an unexpected error.",
-      };
 
-      publishReply(context, userId, reply, {
-        type: "de.justiz.basisdienst.erv.send-egvp-message-failed.v1",
-        contentType: "application/problem+json",
-        correlationId: message.properties.correlationId,
-      });
+    const messageId = await sendMessage(
+      request.receiver,
+      context.vibilia,
+      request.xjustizMessage,
+      request.attachments,
+    );
 
-      context.channel.ack(message);
-      return;
-    }
     console.log(`EGVP message sent: '${messageId}'`);
 
     const reply: EgvpMessageSent = { messageId };
@@ -207,6 +208,22 @@ async function handleSendEgvpMessage(
     console.log("Requests message acknowledged");
   } catch (error) {
     console.error("Failed to handle message:", error);
+
+    publishReply(
+      context,
+      userId,
+      {
+        type: "https://schemas.service.justiz.de/basisdienst/erv/problems/unknown-problem",
+        title: "Unknown Problem",
+        detail: "No details provided by prototype",
+      },
+      {
+        type: "de.justiz.basisdienst.erv.send-egvp-message-failed.v1",
+        contentType: "application/problem+json",
+        correlationId: message.properties.correlationId,
+      },
+    );
+    context.channel.ack(message);
   }
 }
 
