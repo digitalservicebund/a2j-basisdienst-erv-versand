@@ -82,6 +82,7 @@ export async function consumeMessages(
   const consumer = await channel.consume(
     brokerTopology.requestsQueue,
     (message) => {
+      console.log(`Received message of type: '${message?.properties.type}'`);
       switch (message?.properties.type) {
         case "send-example-egvp-message":
           handleSendExampleEgvpMessage(
@@ -137,6 +138,8 @@ async function handleSendExampleEgvpMessage(
     return;
   }
 
+  console.log("Handle send example EGVP message");
+
   const userId = requireReplyUserId(context.channel, message);
   if (userId === undefined) {
     return;
@@ -144,11 +147,13 @@ async function handleSendExampleEgvpMessage(
 
   try {
     const request = parseSendExampleEgvpMessage(message);
+    console.log("Message payload parsed");
     const messageId = await sendMessage(
       request.receiver,
       context.vibilia,
       exampleXjustizMessage,
     );
+    console.log(`EGVP message sent: '${messageId}'`);
 
     const reply: ExampleEgvpMessageSent = { messageId };
 
@@ -156,8 +161,10 @@ async function handleSendExampleEgvpMessage(
       type: replyType,
       correlationId: message.properties.correlationId,
     });
+    console.log(`Reply message published for ${userId}`);
 
     context.channel.ack(message);
+    console.log("Requests message acknowledged");
   } catch (error) {
     console.error("Failed to handle message:", error);
   }
@@ -175,6 +182,8 @@ async function handleSendEgvpMessage(
     return;
   }
 
+  console.log("Handle send example EGVP message");
+
   const userId = requireReplyUserId(context.channel, message);
   if (userId === undefined) {
     return;
@@ -182,6 +191,7 @@ async function handleSendEgvpMessage(
 
   try {
     const request = parseSendEgvpMessage(message);
+    console.log("Message payload parsed");
     let messageId: MessageID;
     try {
       messageId = await sendMessage(
@@ -207,6 +217,7 @@ async function handleSendEgvpMessage(
       context.channel.ack(message);
       return;
     }
+    console.log(`EGVP message sent: '${messageId}'`);
 
     const reply: EgvpMessageSent = { messageId };
 
@@ -214,8 +225,10 @@ async function handleSendEgvpMessage(
       type: replyType,
       correlationId: message.properties.correlationId,
     });
+    console.log(`Reply message published for ${userId}`);
 
     context.channel.ack(message);
+    console.log("Requests message acknowledged");
   } catch (error) {
     console.error("Failed to handle message:", error);
   }
