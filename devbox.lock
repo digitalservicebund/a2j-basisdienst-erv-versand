@@ -159,54 +159,6 @@
         }
       }
     },
-    "devbox@0.17.5": {
-      "last_modified": "2026-08-27T07:16:00Z",
-      "resolved": "github:NixOS/nixpkgs/c27cdad491a991b11ed731760aa2ef8db0cb0410#devbox",
-      "source": "devbox-search",
-      "version": "0.17.5",
-      "systems": {
-        "aarch64-darwin": {
-          "outputs": [
-            {
-              "name": "out",
-              "path": "/nix/store/svllyazl12hm53g71kvh1gldv14yk7vz-devbox-0.17.5",
-              "default": true
-            }
-          ],
-          "store_path": "/nix/store/svllyazl12hm53g71kvh1gldv14yk7vz-devbox-0.17.5"
-        },
-        "aarch64-linux": {
-          "outputs": [
-            {
-              "name": "out",
-              "path": "/nix/store/wxjfy8z98vvlb4n2wlmd0i1iplag0ldk-devbox-0.17.5",
-              "default": true
-            }
-          ],
-          "store_path": "/nix/store/wxjfy8z98vvlb4n2wlmd0i1iplag0ldk-devbox-0.17.5"
-        },
-        "x86_64-darwin": {
-          "outputs": [
-            {
-              "name": "out",
-              "path": "/nix/store/dyijh1gvl63ng9wkbhrafg1r7q44cs4b-devbox-0.17.5",
-              "default": true
-            }
-          ],
-          "store_path": "/nix/store/dyijh1gvl63ng9wkbhrafg1r7q44cs4b-devbox-0.17.5"
-        },
-        "x86_64-linux": {
-          "outputs": [
-            {
-              "name": "out",
-              "path": "/nix/store/1ywasxr3ldpzh6c60c7ww55rc5zsaylx-devbox-0.17.5",
-              "default": true
-            }
-          ],
-          "store_path": "/nix/store/1ywasxr3ldpzh6c60c7ww55rc5zsaylx-devbox-0.17.5"
-        }
-      }
-    },
     "git@2.53.0": {
       "last_modified": "2026-05-15T18:21:44Z",
       "resolved": "github:NixOS/nixpkgs/d233902339c02a9c334e7e593de68855ad26c4cb#git",

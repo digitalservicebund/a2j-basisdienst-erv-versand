@@ -234,7 +234,7 @@ tasks:
     deps: [setup:development-environment]
     vars:
       DEVBOX_VERSION:
-        sh: jq --raw-output '.packages[] | select(test("^devbox@")) | split("@")[1]' ./devbox.json
+        sh: jq --raw-output '.devbox_version.version' ./devbox.json
     cmd: |
       FILES_WITH_MISMATCHING_VERSION="$(yq --no-doc '
           .jobs.*.steps[]
