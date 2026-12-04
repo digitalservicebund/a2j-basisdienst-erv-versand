@@ -25,7 +25,7 @@ properties:
       Absolute URI identifying the problem type. It is a stable identifier and
       consumers can branch on this value.
     examples:
-     - type: https://schemas.service.justiz.de/basisdienst/erv/problems/receiver-unknown
+      - type: https://schemas.service.justiz.de/basisdienst/erv/problems/receiver-unknown
   title:
     type: string
     description: >-
