@@ -1,0 +1,8 @@
+{
+  "$schema": "https://www.schemastore.org/tsconfig.json",
+  "files": [],
+  "references": [{ "path": "./test-client/" }],
+  "compilerOptions": {
+    "noEmit": true
+  }
+}

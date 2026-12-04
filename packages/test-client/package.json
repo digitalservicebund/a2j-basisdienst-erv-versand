@@ -1,0 +1,24 @@
+{
+  "$schema": "https://www.schemastore.org/package.json",
+  "name": "a2j-basisdienst-erv-versand-test-client",
+  "private": true,
+  "description": "Test client running post-deployment verification tests as promotion gate.",
+  "author": "Team Court Communication (Access to Justice) - DigitalService GmbH des Bundes",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/digitalservicebund/a2j-basisdienst-erv-versand",
+    "directory": "packages/test-client"
+  },
+  "type": "module",
+  "files": [
+    "./src/",
+    "./vitest.config.ts"
+  ],
+  "dependencies": {
+    "vitest": "catalog:"
+  },
+  "devDependencies": {
+    "@types/node": "catalog:"
+  }
+}

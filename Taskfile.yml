@@ -19,6 +19,7 @@ tasks:
     deps:
       - setup:development-environment
       - setup:git-hook-manager
+      - setup:runtime-dependencies
       - setup:vale
 
   setup:development-environment:
@@ -53,6 +54,15 @@ tasks:
     run: once
     cmd: lefthook install
 
+  setup:runtime-dependencies:
+    desc: set up development work with runtime dependencies for Node.js
+    internal: true
+    deps: [setup:development-environment]
+    sources: [./packages/pnpm-lock.yaml]
+    run: once
+    dir: ./packages
+    cmd: pnpm install
+
   setup:vale:
     desc: set up Vale by syncing/downloading configured style packages
     internal: true
@@ -65,6 +75,7 @@ tasks:
     desc: check for integrity of the codebase (supports list of files as argument)
     deps:
       - check:format
+      - check:types-in-code
       - check:lint
       - check:spell-and-style
       - check:link-validity
@@ -99,6 +110,12 @@ tasks:
       --ignore-unknown --no-error-on-unmatched-pattern
       --log-level warn
       {{ .CLI_ARGS | default .ALL_PROJECT_FILES  }}
+
+  check:types-in-code:
+    desc: check that all types in the code are correct according to the TypeScript compiler
+    deps: [setup:runtime-dependencies]
+    dir: ./packages
+    cmd: pnpm exec tsc --build
 
   check:lint:
     desc: check for semantic rules (supports list of files as argument)

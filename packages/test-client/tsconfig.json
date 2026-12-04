@@ -1,0 +1,23 @@
+{
+  "$schema": "https://www.schemastore.org/tsconfig.json",
+  "compilerOptions": {
+    "target": "ESNext",
+    "module": "NodeNext",
+    "noEmit": true, // TypeScript is run natively in Node.js.
+    "erasableSyntaxOnly": true, // For Node.js native TypeScript compatibility.
+    "verbatimModuleSyntax": true, // For Node.js native TypeScript compatibility.
+    "allowImportingTsExtensions": true, // For Node.js native TypeScript compatibility.
+    "skipLibCheck": true,
+    "strict": true,
+    "noErrorTruncation": true,
+    "noUncheckedIndexedAccess": true,
+    "noUnusedLocals": true,
+    "noUnusedParameters": true,
+    "noFallthroughCasesInSwitch": true,
+    "noImplicitOverride": true,
+    "noImplicitReturns": true,
+    "noPropertyAccessFromIndexSignature": true,
+    "types": ["node"]
+  },
+  "include": ["./src/", "./vitest.config.ts"]
+}

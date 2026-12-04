@@ -1,0 +1,12 @@
+{
+  "$schema": "https://www.schemastore.org/package.json",
+  "name": "pnpm-workspace-root",
+  "private": true,
+  "engines": {
+    "node": "26.11.1",
+    "pnpm": "12.9.0"
+  },
+  "dependencies": {
+    "typescript": "catalog:"
+  }
+}

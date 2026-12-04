@@ -1,0 +1,12 @@
+# $schema: https://www.schemastore.org/pnpm-workspace.json
+packages: ["*"]
+engineStrict: true
+pmOnFail: error
+trustPolicy: no-downgrade
+autoDedupe: true
+catalogMode: strict
+catalogPrune: true
+catalog:
+  typescript: ^7.0.2
+  vitest: ^5.1.2
+  "@types/node": ^26.6.11
