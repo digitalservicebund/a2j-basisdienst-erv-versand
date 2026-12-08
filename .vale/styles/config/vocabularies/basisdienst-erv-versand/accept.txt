@@ -68,3 +68,4 @@ XJustiz
 Niko
 Felger
 [Pp]npm
+Oxlint
