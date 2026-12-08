@@ -3,6 +3,13 @@
 version: 3.0
 output: prefixed
 silent: true
+
+includes:
+  packages:
+    taskfile: ./packages/Taskfile.yml
+    flatten: true
+    internal: true
+
 tasks:
   ensure:development-environment:
     desc: ensure the tooling for the development environment is available and active
@@ -289,6 +296,19 @@ tasks:
         >&2 echo "$FILES_WITH_MISMATCHING_VERSION:"
         exit 1
       fi
+
+  build:
+    desc: Build deployable artifacts like OCI images of workloads from the packages
+    vars:
+      GIT_COMMIT_HASH:
+        sh: git rev-parse HEAD
+      IMAGE_TAG: "{{ .IMAGE_TAG | default .GIT_COMMIT_HASH }}"
+    cmds:
+      - for: [test-client]
+        task: build:image
+        vars:
+          PACKAGE_FOLDER_NAME: "{{ .ITEM }}"
+          IMAGE_REFERENCE: "gcr.io/digitalservicebund/a2j-basisdienst-erv-versand-{{ .ITEM }}:{{ .IMAGE_TAG }}"
 
   verify:staged-changes:
     desc: verify list of staged files including automated fixes to be staged (requires list of staged files as argument)

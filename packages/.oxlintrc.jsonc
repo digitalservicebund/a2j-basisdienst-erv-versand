@@ -46,6 +46,7 @@
 
     // Team individual preferences, non restrictive, unforced:
     "import/max-dependencies": ["off"], // Penalizes usage of no barell files.
+    "import/no-nodejs-modules": ["off"], // All packages run in the Node.js runtime environment.
     "typescript/consistent-type-definitions": ["off"], // There are good reasons for both.
     "typescript/prefer-readonly-parameter-types": [
       "error",

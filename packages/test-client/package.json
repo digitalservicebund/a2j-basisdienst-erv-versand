@@ -1,6 +1,6 @@
 {
   "$schema": "https://www.schemastore.org/package.json",
-  "name": "a2j-basisdienst-erv-versand-test-client",
+  "name": "test-client",
   "private": true,
   "description": "Test client running post-deployment verification tests as promotion gate.",
   "author": "Team Court Communication (Access to Justice) - DigitalService GmbH des Bundes",
@@ -10,6 +10,7 @@
     "url": "git+https://github.com/digitalservicebund/a2j-basisdienst-erv-versand",
     "directory": "packages/test-client"
   },
+  "main": "./src/main.ts",
   "type": "module",
   "files": [
     "./src/",

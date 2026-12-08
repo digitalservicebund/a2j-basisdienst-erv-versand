@@ -1,0 +1,82 @@
+# $schema: https://taskfile.dev/schema.json
+# Depends on tasks of the [parent Taskfile](../Taskfile.yml) based on flattening.
+version: 3.0
+output: prefixed
+silent: true
+
+tasks:
+  build:image:
+    desc: Package a given package of the workspace a Node.js application in an OCI image
+    summary: >-
+      Given the name of a package folder (PACKAGE_FOLDER_NAME), it uses pnpm to
+      "deploy" the application with all dependencies and copies it to an OCI base
+      image with Node.js. A container instance automatically starts the
+      application based on it's `main` entrypoint definition in the
+      `package.json` file.
+
+      **Usage:**
+      Run the task with at least the `PACKAGE_FOLDER_NAME` and `IMAGE_REFERENCE`
+      variables to specify what to build and the target output. For
+      compatibility, the target platform of the build can be controlled via
+      variables (TARGET_OS, TARGET_ARCHITECTURE) in OCI format.
+
+    deps:
+      - setup:development-environment
+      - setup:runtime-dependencies
+
+    requires:
+      vars:
+        - PACKAGE_FOLDER_NAME # As in the workspace root directory (`packages/`).
+        - IMAGE_REFERENCE # e.g. `image-registry.io/some-namespace/some-repository:some-tag`
+
+    vars:
+      # Optional Inputs
+      TARGET_OS: '{{ .TARGET_OS | default "linux" }}' # e.g. "linux" (also for MacOS)
+      TARGET_ARCHITECTURE: '{{ .TARGET_ARCHITECTURE | default (splitList "/" (printf "linux/%s" ARCH) | last) }}' # e.g. "amd64"
+
+      # Fixed "Inputs" (for now)
+      TARGET_LIBC_FAMILY: glibc # OCI image is Debian based.
+
+      # Computed Values
+      BUILD_UNIQUE_IDENTIFIER: "{{ uuid }}" # Avoid any possible conflicts with concurrent builds.
+      PNPM_CPU_ARGUMENT: '{{ if eq .TARGET_ARCHITECTURE "amd64" }}x64{{ else }}{{ .TARGET_ARCHITECTURE  }}{{end}}' # am64 ~> x64
+      PNPM_DEPLOY_OUTPUT_DIRECTORY: "{{ .PACKAGE_FOLDER_NAME }}/.pnpm-deploy/{{ .BUILD_UNIQUE_IDENTIFIER }}" # Relative path to final image build context.
+
+    preconditions:
+      - sh: '[[ -d "{{ .TASKFILE_DIR }}/{{ .PACKAGE_FOLDER_NAME }}" ]]'
+        msg: 'No package found workspace in folder named "{{ .PACKAGE_FOLDER_NAME }}"'
+
+      - &precondition_oci_build_tool_found
+        sh: '[[ -n "{{ .OCI_IMAGE_BUILD_TOOL }}" ]]'
+        msg: |
+          No OCI image build tool found
+          Only Docker compatible tools are suppported (e.g., podman). Install one, or set the OCI_IMAGE_BUILD_TOOL environment variable.
+
+    dir: "{{ .TASKFILE_DIR }}"
+    cmds:
+      - defer: rm --recursive --force "$(dirname '{{ .PNPM_DEPLOY_OUTPUT_DIRECTORY }}')"
+      - rm --recursive --force "$(dirname '{{ .PNPM_DEPLOY_OUTPUT_DIRECTORY }}')"
+      - |
+        pnpm deploy \
+          --dir '{{ .TASKFILE_DIR }}' \
+          --filter='./{{ .PACKAGE_FOLDER_NAME }}' \
+          --prod \
+          --os='{{ .TARGET_OS }}' \
+          --cpu='{{ .PNPM_CPU_ARGUMENT }}' \
+          --libc='{{ .TARGET_LIBC_FAMILY }}' \
+          '{{ .PNPM_DEPLOY_OUTPUT_DIRECTORY }}'
+      - |
+        '{{ .OCI_IMAGE_BUILD_TOOL }}' build \
+          --file='{{ .TASKFILE_DIR }}/Dockerfile' \
+          --platform='{{ .TARGET_OS }}/{{ .TARGET_ARCHITECTURE }}' \
+          --build-arg='PNPM_DEPLOY_OUTPUT_DIRECTORY={{ .PNPM_DEPLOY_OUTPUT_DIRECTORY }}' \
+          --tag='{{ .IMAGE_REFERENCE }}' \
+          .
+
+vars:
+  OCI_IMAGE_BUILD_TOOL:
+    sh: |
+      if [[ -n "${OCI_IMAGE_BUILD_TOOL}" ]]; then echo "$OCI_IMAGE_BUILD_TOOL"
+      elif command -v docker 2>&1 > /dev/null; then echo "docker"
+      elif command -v podman 2>&1 > /dev/null; then echo "podman"
+      fi

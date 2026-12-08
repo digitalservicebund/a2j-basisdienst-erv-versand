@@ -70,3 +70,4 @@ Felger
 [Oo]xlint
 Proselint
 [Vv]itest
+Dockerfile
