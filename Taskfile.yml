@@ -89,7 +89,7 @@ tasks:
       - check:license
       - check:vulnerability
       - check:file-and-directory-names
-      - check:matching-devbox-versions
+      - check:consistent-devbox-version
 
   fix:
     desc: fix issues that can be automatically resolved like for formatting (supports list of files as argument)
@@ -277,25 +277,23 @@ tasks:
     deps: [setup:development-environment]
     cmd: ls_lint {{ .CLI_ARGS | default .ALL_PROJECT_FILES }}
 
-  check:matching-devbox-versions:
-    desc: check that the versions for Devbox match between `devbox.json` and GitHub Actions
+  check:consistent-devbox-version:
+    desc: check that the same Devbox version is used cross the whole codebase (e.g., `devbox.json`, GitHub Actions, ...)
     deps: [setup:development-environment]
     vars:
-      DEVBOX_VERSION:
+      EXPECTED_VERSION:
         sh: jq --raw-output '.devbox_version.version' ./devbox.json
-    cmd: |
-      FILES_WITH_MISMATCHING_VERSION="$(yq --no-doc '
-          .jobs.*.steps[]
-          | select(.uses? | test("devbox-install-action"))
-          | select(.with."devbox-version" != "{{ .DEVBOX_VERSION }}")
-          | filename
-        ' .github/**/*.yaml)"
-
-      if [[ "$FILES_WITH_MISMATCHING_VERSION" != "" ]]; then
-        >&2 echo "ERROR - Incorrect Devbox version used for GitHub Actions in the following files (expected '{{ .DEVBOX_VERSION }}'):"
-        >&2 echo "$FILES_WITH_MISMATCHING_VERSION:"
-        exit 1
-      fi
+      MISMATCHING_GITHUB_ACTIONS_WORKLOWS:
+        sh: >-
+          yq --no-doc
+          '.jobs.*.steps[] | select(.uses? | test("devbox-install-action")) | select(.with."devbox-version" != "{{ .EXPECTED_VERSION }}") | filename' 
+          .github/**/*.yaml
+    preconditions:
+      - sh: '[ -z "{{ .MISMATCHING_GITHUB_ACTIONS_WORKLOWS }}" ]'
+        msg: |
+          ERROR - Incorrect Devbox version used for GitHub Actions in the following files (expected '{{ .EXPECTED_VERSION }}'):
+            - {{ .MISMATCHING_GITHUB_ACTIONS_WORKLOWS | trim | splitList "\n" | join "\n  - " }}
+    cmd: exit 0 # All precodintions are fine.
 
   build:
     desc: Build deployable artifacts like OCI images of workloads from the packages
