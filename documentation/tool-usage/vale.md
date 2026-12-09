@@ -14,6 +14,21 @@ community bundles that can be downloaded by Vale. This happens automatically
 using the [workflow orchestrator](./task.md) on relevant tasks and when run
 `task setup` initially.
 
+## Pinning Package Versions
+
+In the configuration files, external packages can be added just by their name.
+However, this always install the latest version automatically. Updates happen
+unpredictably and uncoordinated. Therefore, we also pin package versions, as we
+do for other dependencies too. To do so, it is necessary to use the URL for the
+ZIP archive of the respective release. Something Vale would do implicitly in
+background otherwise.
+
+For example, to add version 0.3.4 of the Proselint package in the `vale.ini`:
+
+```ini
+Packages = https://github.com/vale-cli/proselint/releases/download/v0.3.4/proselint.zip, other-package
+```
+
 ## Ignoring External Style Packages
 
 Vale mixes local and external styles into a single directory. It is not possible
@@ -26,16 +41,17 @@ Because we use bilingual spelling, it is necessary to extends the English
 spellchecking by Vale. Therefore, a German dictionary have been added to the
 repository in shape of Hunspell files. Vale automatically picks them up.
 
-The Hunspell files have been downloaded from [woorm/dictionaries](https://github.com/wooorm/dictionaries)
-on GitHub. They provide `UTF-8` converted dictionaries, which Vale requires.
+The Hunspell files have been downloaded from
+[woorm/dictionaries](https://github.com/wooorm/dictionaries) on GitHub. They
+provide `UTF-8` converted dictionaries, which Vale requires.
 
 This setup is not ideal. A preferred solution would be to install the
 dictionaries into the development environment, instead of checking in these
 rather large files into the repository. However, there are currently two issue
 with this. First of all, the Nix package registry does not offer an `UTF-8`
 version for Hunspell files at them moment. By research, there is also no public
-Nix-Flake available as alternative reference. Furthermore, Vale seems to have
-a bug reading the `DICPATH` environment variable. This variable is necessary to
+Nix-Flake available as alternative reference. Furthermore, Vale seems to have a
+bug reading the `DICPATH` environment variable. This variable is necessary to
 have Vale recognize and find the dictionaries. Static `dicpath` configuration
 property doesn't work, because of Nix it's content addressed paths that are
 unstable cross machines and updates.
@@ -74,16 +90,17 @@ frustration for automated quality assurance for documentation as code
 practitioners. However, there is barely a way around this without dropping the
 whole linting for spelling.
 
-If such a word is encountered, add it to [the file](../../.vale/styles/config/vocabularies/basisdienst-erv-versand/accept.txt)
-with accepted terms. One entry per line. We deliberately try to keep this process
-as less annoying as possible. Therefore, we use only a single list of terms for
-everything. That creates the issue, that information why a term was added is not
-transparent. For example, because it is a technical term like `sandboxing`. Or
-because it should be an exception to [Alex
-rules](#addressing-alex-profanity-unlikely-errors). However, this is a voluntary
-trade-off to make it more bearable for contributors. In case of need, it is
-possible to add lines of comments in an `accept.txt` file. But unfortunately no
-comments can be appended after a term in a single line.
+If such a word is encountered, add it to
+[the file](../../.vale/styles/config/vocabularies/basisdienst-erv-versand/accept.txt)
+with accepted terms. One entry per line. We deliberately try to keep this
+process as less annoying as possible. Therefore, we use only a single list of
+terms for everything. That creates the issue, that information why a term was
+added is not transparent. For example, because it is a technical term like
+`sandboxing`. Or because it should be an exception to
+[Alex rules](#addressing-alex-profanity-unlikely-errors). However, this is a
+voluntary trade-off to make it more bearable for contributors. In case of need,
+it is possible to add lines of comments in an `accept.txt` file. But
+unfortunately no comments can be appended after a term in a single line.
 
 ## Addressing Alex Profanity Unlikely Errors
 

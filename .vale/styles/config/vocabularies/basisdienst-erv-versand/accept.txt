@@ -63,9 +63,9 @@ period
 statefulness
 fail(ure?)
 untrusted
-untrusted
 XJustiz
 Niko
 Felger
 [Pp]npm
 Oxlint
+Proselint
