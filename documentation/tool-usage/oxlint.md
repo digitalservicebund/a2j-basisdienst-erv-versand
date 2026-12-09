@@ -19,7 +19,7 @@ NodeJS module for a package.
 We use JSON with comments (`.jsonc` file ending) to allow documenting minor
 decisions. For example why certain rules are turned off or changed from their
 default configuration options. The repository configuration is in
-[`.oxlintrc.jsonc`](../../.oxlintrc.jsonc).
+[`.oxlintrc.jsonc`](../../packages/.oxlintrc.jsonc).
 
 ## Let Oxlint Discover Files
 
