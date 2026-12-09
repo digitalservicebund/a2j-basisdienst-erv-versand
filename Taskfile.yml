@@ -89,7 +89,7 @@ tasks:
       - check:license
       - check:vulnerability
       - check:file-and-directory-names
-      - check:consistent-devbox-version
+      - check:consistent-versions
 
   fix:
     desc: fix issues that can be automatically resolved like for formatting (supports list of files as argument)
@@ -277,8 +277,15 @@ tasks:
     deps: [setup:development-environment]
     cmd: ls_lint {{ .CLI_ARGS | default .ALL_PROJECT_FILES }}
 
-  check:consistent-devbox-version:
+  check:consistent-versions:
+    desc: check that the same version of something is used cross the whole codebase (e.g., Devbox, Node.js, ...)
+    deps:
+      - check:consistent-versions:devbox
+      - check:consistent-versions:nodejs
+
+  check:consistent-versions:devbox:
     desc: check that the same Devbox version is used cross the whole codebase (e.g., `devbox.json`, GitHub Actions, ...)
+    internal: true
     deps: [setup:development-environment]
     vars:
       EXPECTED_VERSION:
@@ -293,6 +300,25 @@ tasks:
         msg: |
           ERROR - Incorrect Devbox version used for GitHub Actions in the following files (expected '{{ .EXPECTED_VERSION }}'):
             - {{ .MISMATCHING_GITHUB_ACTIONS_WORKLOWS | trim | splitList "\n" | join "\n  - " }}
+    cmd: exit 0 # All precodintions are fine.
+
+  check:consistent-versions:nodejs:
+    desc: check that the same Node.js version is used cross the whole codebase (e.g., Devbox, Dockerfile, ...)
+    internal: true
+    deps: [setup:development-environment]
+    vars:
+      EXPECTED_VERSION:
+        sh: jq --raw-output '.packages[] | select(test("^nodejs@")) | split("@")[1]' ./devbox.json
+      EXPECTED_MAJOR_VERSION: '{{ .EXPECTED_VERSION | splitList "." | first }}'
+      VERSION_IN_WORKSPACE_ENGINES:
+        sh: jq --raw-output '.engines.node' ./packages/package.json
+      MAJOR_VERSION_IN_DOCKERFILE:
+        sh: sed --quiet --regexp-extended 's/FROM.*nodejs([0-9]+).*/\1/p' ./packages/Dockerfile
+    preconditions:
+      - sh: '[ "{{ .VERSION_IN_WORKSPACE_ENGINES }}" = "{{ .EXPECTED_VERSION }}" ]'
+        msg: "ERROR - Node.js version in workspace engines '{{ .VERSION_IN_WORKSPACE_ENGINES }}' does not match expected version '{{ .EXPECTED_VERSION }}'"
+      - sh: '[ "{{ .MAJOR_VERSION_IN_DOCKERFILE }}" = "{{ .EXPECTED_MAJOR_VERSION }}" ]'
+        msg: "ERROR - Node.js version in Dockerfile '{{ .MAJOR_VERSION_IN_DOCKERFILE }}' does not match expected version '{{ .EXPECTED_MAJOR_VERSION }}'"
     cmd: exit 0 # All precodintions are fine.
 
   build:
