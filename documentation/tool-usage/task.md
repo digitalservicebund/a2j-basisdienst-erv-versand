@@ -114,6 +114,28 @@ High level composed workflows to verify staged changes or for continuous
 integration pipelines.
 _Example:_ `verify:staged-changes`
 
+## Distributed Taskfiles
+
+For the overall repository, there are plenty of tasks in various complexity. In
+sum they are so big, that maintaining them in a single Taskfile is not feasible.
+Therefore, multiple Taskfiles are distributed over the codebase. Following the
+rules of strong cohesion, tasks that are focused on a specific subtree are
+placed next to it. For example, tasks related to check or build packages for our
+deployable workloads are located in the respective workspace root. Similar the
+for the API specifications. These files follow the naming pattern
+`Taskfile.<directory-name>.yaml` (e.g., [`Taskfile.api.yaml`](../../api/Taskfile.api.yaml)).
+The files must not match the expected pattern to be discovered by Task. Instead,
+they are included by the top level Taskfile in the root of the repository. This
+creates a uniform interface, no matter where you are working in the codebase.
+When working inside the directory of the workspace root, you do not accidentally
+skip some tasks when running a `task check` for example.
+
+The taxonomy for scoping of tasks remains the same in all Taskfiles cross the
+codebase. Each Taskfile that is not the top level one is expected to define
+a namespaced version of the scope tasks. For example, `api:check` and `api:fix`.
+This allows the top level Taskfile to effectively merge all scopes together
+effectively without dependency issues.
+
 ## Setup Task Dependencies
 
 Various tasks usually depend on certain setup tasks. Multiple tasks depend on

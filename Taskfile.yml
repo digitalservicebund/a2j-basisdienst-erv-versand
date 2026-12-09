@@ -5,334 +5,45 @@ output: prefixed
 silent: true
 
 includes:
-  packages:
-    taskfile: ./packages/Taskfile.yml
+  general:
+    taskfile: ./Taskfile.general.yaml
     flatten: true
-    internal: true
+  api:
+    taskfile: ./api/Taskfile.api.yaml
+    flatten: true
+  github:
+    taskfile: ./.github/Taskfile.github.yaml
+    flatten: true
+  packages:
+    taskfile: ./packages/Taskfile.packages.yaml
+    flatten: true
 
 tasks:
-  ensure:development-environment:
-    desc: ensure the tooling for the development environment is available and active
-    internal: true
-    run: once
-    cmd: |
-      if ! command -v devbox >/dev/null || ! command -v nix >/dev/null; then
-        echo "Warning: Tooling for development environment not available. You are on your own!";
-      elif test -z $DEVBOX_SHELL_ENABLED; then
-        echo "Warning: Development environment is currently not activated!";
-      fi
-
   setup:
+    desc: set up local environment, VCS hooks, tools etc.
     deps:
-      - setup:development-environment
-      - setup:git-hook-manager
-      - setup:runtime-dependencies
-      - setup:vale
-
-  setup:development-environment:
-    desc: set up the development environment and install packages
-    internal: true
-    deps: [ensure:development-environment]
-    if: command -v devbox && command -v nix
-    # Custom implementation of a cache instead of using `sources` property,
-    # because Task does not update the hash when the task exits with non zero.
-    status:
-      - test -f .task/checksum/setup-development-environment
-      - md5sum --check --status .task/checksum/setup-development-environment
-    run: once
-    cmd: |
-      output=$(devbox install 2>&1 | tee /dev/stderr)
-
-      mkdir --parents .task/checksum
-      md5sum devbox.json devbox.lock > .task/checksum/setup-development-environment
-
-      # Check if environment actually changed or was alrady up to date.
-      if grep --quiet "Computed the Devbox environment" <<< "$output"; then
-        echo "ATTENTION - The development environment was updated. If you tried to run a task, please retry again."
-        exit 1 # Abort, because else all depending tasks won't run with the updated environment.
-      # else: Environment was already updated external to this task. Just updated checksum.
-      fi
-
-  setup:git-hook-manager:
-    desc: set up integration of hooks for version control system events
-    internal: true
-    deps: [setup:development-environment]
-    sources: [lefthook.yaml]
-    run: once
-    cmd: lefthook install
-
-  setup:runtime-dependencies:
-    desc: set up development work with runtime dependencies for Node.js
-    internal: true
-    deps: [setup:development-environment]
-    sources: [./packages/pnpm-lock.yaml]
-    run: once
-    dir: ./packages
-    cmd: pnpm install
-
-  setup:vale:
-    desc: set up Vale by syncing/downloading configured style packages
-    internal: true
-    deps: [setup:development-environment]
-    sources: [.vale.ini]
-    run: once
-    cmd: vale sync
+      - general:setup
+      - packages:setup
 
   check:
     desc: check for integrity of the codebase (supports list of files as argument)
     deps:
-      - check:format
-      - check:types-in-code
-      - check:lint
-      - check:spell-and-style
-      - check:link-validity
-      - check:license
-      - check:vulnerability
-      - check:file-and-directory-names
-      - check:consistent-versions
+      - general:check
+      - api:check
+      - github:check
+      - packages:check
 
   fix:
-    desc: fix issues that can be automatically resolved like for formatting (supports list of files as argument)
+    desc: fix issues that can be automatically resolved like from linter (supports list of files as argument)
     deps:
-      - fix:format
-      - fix:lint
-
-  check:format:
-    desc: check for structural formatting of files (supports list of files as argument)
-    deps: [setup:development-environment]
-    silent: false
-    # See ./documentation/tool-usage/prettier.md#issues-with-ignore-files
-    cmd: >
-      prettier --check
-      --ignore-unknown --no-error-on-unmatched-pattern
-      --log-level warn
-      {{ .CLI_ARGS | default .ALL_PROJECT_FILES }}
-
-  fix:format:
-    desc: fix the structural formatting of files (supports list of files as argument)
-    deps: [setup:development-environment]
-    # See ./documentation/tool-usage/prettier.md#issues-with-ignore-files
-    cmd: >
-      prettier --write
-      --ignore-unknown --no-error-on-unmatched-pattern
-      --log-level warn
-      {{ .CLI_ARGS | default .ALL_PROJECT_FILES  }}
-
-  check:types-in-code:
-    desc: check that all types in the code are correct according to the TypeScript compiler
-    deps: [setup:runtime-dependencies]
-    dir: ./packages
-    cmd: pnpm exec tsc --build
-
-  check:lint:
-    desc: check for semantic rules (supports list of files as argument)
-    deps:
-      - check:lint:typescript
-      - check:lint:markdown
-      - check:lint:continuous-integration-workflows
-      - check:lint:continuous-integration-workflows:security
-      - check:lint:asyncapi
-
-  fix:lint:
-    desc: apply automated fixes for linting issues where possible (supports list of files as argument)
-    deps:
-      - fix:lint:typescript
-      - fix:lint:markdown
-      - fix:lint:continuous-integration-workflows:security
-
-  check:lint:typescript:
-    desc: check TypeScript files for semantic rules (supports list of files as argument)
-    internal: true
-    deps: [setup:runtime-dependencies]
-    vars:
-      FILES: '{{ .CLI_ARGS_LIST | join "\n" }}'
-      FILTERED_FILES: '{{ regexFindAll "(?m)^.*\\.(ts|tsx)$" .FILES -1 | join " " }}'
-    if: "{{ empty .FILES | or (not (empty .FILTERED_FILES)) }}"
-    dir: "{{ .ROOT_DIR }}/packages"
-    cmd: oxlint --no-error-on-unmatched-pattern {{ .FILTERED_FILES | default "./" }}
-
-  fix:lint:typescript:
-    desc: apply automated fixes for linting issues in TypeScript files where possible (supports list of files as argument)
-    internal: true
-    deps: [setup:runtime-dependencies]
-    vars:
-      FILES: '{{ .CLI_ARGS_LIST | join "\n" }}'
-      FILTERED_FILES: '{{ regexFindAll "(?m)^.*\\.(ts|tsx)$" .FILES -1 | join " " }}'
-    if: "{{ empty .FILES | or (not (empty .FILTERED_FILES)) }}"
-    dir: "{{ .ROOT_DIR }}/packages"
-    cmd: oxlint --fix --fix-suggestions --no-error-on-unmatched-pattern {{ .FILTERED_FILES | default "." }}
-
-  check:lint:markdown:
-    desc: check Markdown files for semantic rules (supports list of files as argument)
-    internal: true
-    deps: [setup:development-environment]
-    vars:
-      FILES: '{{ .CLI_ARGS_LIST | join "\n" }}'
-      FILTERED_FILES: '{{ regexFindAll "(?m)^.*\\.md$" .FILES -1 | join " " }}'
-      ALL_FILES: "{{ .ROOT_DIR }}/**/*.md"
-    if: "{{ empty .FILES | or (not (empty .FILTERED_FILES)) }}"
-    cmd: markdownlint-cli2 '{{ .FILTERED_FILES | default .ALL_FILES }}'
-
-  fix:lint:markdown:
-    desc: apply automated fixes for linting issues for Markdown files where possible (supports list of files as argument)
-    internal: true
-    deps: [setup:development-environment]
-    vars:
-      FILES: '{{ .CLI_ARGS_LIST | join "\n" }}'
-      FILTERED_FILES: '{{ regexFindAll "(?m)^.*\\.md$" .FILES -1 | join " " }}'
-      ALL_FILES: "{{ .ROOT_DIR }}/**/*.md"
-    if: "{{ empty .FILES | or (not (empty .FILTERED_FILES)) }}"
-    cmd: markdownlint-cli2 --fix '{{ .FILTERED_FILES | default .ALL_FILES }}'
-
-  check:lint:continuous-integration-workflows:
-    desc: check continuous integration workflows for semantic rules (supports list of files as argument)
-    internal: true
-    deps: [setup:development-environment]
-    vars:
-      FILES: '{{ .CLI_ARGS_LIST | join "\n" }}'
-      FILTERED_FILES: '{{ regexFindAll "(?m)^\\.github/workflows/.*$" .FILES -1 | join " " }}'
-    if: "{{ empty .FILES | or (not (empty .FILTERED_FILES)) }}"
-    cmd: actionlint {{ .FILTERED_FILES | default "" }}
-
-  check:lint:continuous-integration-workflows:security:
-    desc: check continuous integration workflows for security issues (supports list of files as argument)
-    internal: true
-    deps: [setup:development-environment]
-    env:
-      GITHUB_TOKEN:
-        sh: echo "${GITHUB_TOKEN:-$(gh auth token 2>/dev/null || true)}"
-    vars:
-      FILES: '{{ .CLI_ARGS_LIST | join "\n" }}'
-      FILTERED_FILES: '{{ regexFindAll "(?m)^\\.github/.*$" .FILES -1 | join " " }}'
-    if: "{{ empty .FILES | or (not (empty .FILTERED_FILES)) }}"
-    cmd: zizmor --persona=pedantic --quiet --cache-dir ./.task/zizmor {{ .FILTERED_FILES | default "./" }}
-
-  fix:lint:continuous-integration-workflows:security:
-    desc: apply automated fixed for security issues in continuous integration workflows where possible (supports list of files as argument)
-    internal: true
-    deps: [setup:development-environment]
-    vars:
-      GITHUB_TOKEN:
-        sh: echo "${GITHUB_TOKEN:-$(gh auth token 2>/dev/null || true)}"
-      FILES: '{{ .CLI_ARGS_LIST | join "\n" }}'
-      FILTERED_FILES: '{{ regexFindAll "(?m)^\\.github/.*$" .FILES -1 | join " " }}'
-    if: "{{ empty .FILES | or (not (empty .FILTERED_FILES)) }}"
-    cmd: zizmor --persona=pedantic --quiet --fix --cache-dir ./.task/zizmor {{ .FILTERED_FILES | default "./" }}
-
-  check:lint:asyncapi:
-    desc: validate AsyncAPI specifications (supports list of files as argument)
-    internal: true
-    deps: [setup:development-environment]
-    vars:
-      FILES: '{{ .CLI_ARGS_LIST | join "\n" }}'
-      FILTERED_FILES: '{{ regexFindAll "(?m)^.*\\.asyncapi\\.yaml$" .FILES -1 | join " " }}'
-    if: "{{ empty .FILES | or (not (empty .FILTERED_FILES)) }}"
-    cmd: |
-      status=0
-
-      for file in {{ .FILTERED_FILES | default "./api/*.asyncapi.yaml" }}; do
-        output="$(asyncapi validate --fail-severity=warn "$file" 2>&1)" || { 
-          echo "$output"
-          status=1
-        }
-      done
-
-      exit $status
-
-  check:spell-and-style:
-    desc: check spelling and technical writing style in prose (supports list of files as argument)
-    deps: [setup:vale]
-    # See ./documentation/tool-usage/vale.md#missing-support-for-ignore-files
-    cmd: vale --output=line {{ .CLI_ARGS | default .ALL_PROJECT_FILES }}
-
-  check:link-validity:
-    desc: check if external and internal links are still working (supports list of files as argument)
-    deps: [setup:development-environment]
-    # Make Lychee silent if all links are valid to avoid noise.
-    cmd: |
-      output="$(lychee --no-progress --verbose {{ .CLI_ARGS | default .ROOT_DIR }} 2>&1)" || true
-
-      # Can't use exit code of Lychee, because Task doesn't allow noerrexit option
-      if grep --quiet "Issues found" <<< "$output"; then
-        echo $output
-        exit 1
-      fi
-
-  check:license:
-    desc: audit licenses for npm packages using Trivy
-    deps: [setup:development-environment]
-    env:
-      TRIVY_CACHE_DIR: ./.task/cache/trivy
-    cmd: trivy fs --scanners license --exit-code 1 --include-dev-deps --severity HIGH,CRITICAL --quiet --table-mode detailed ./
-
-  check:vulnerability:
-    desc: scan the codebase for vulnerabilities using Trivy
-    deps: [setup:development-environment]
-    env:
-      TRIVY_CACHE_DIR: ./.task/cache/trivy
-    cmd: trivy fs --scanners vuln --exit-code 1 --include-dev-deps --severity HIGH,CRITICAL --quiet --table-mode detailed ./
-
-  check:file-and-directory-names:
-    desc: ensure all file and directory nt ciames follow the naming scheme (supports list of files as argument)
-    deps: [setup:development-environment]
-    cmd: ls_lint {{ .CLI_ARGS | default .ALL_PROJECT_FILES }}
-
-  check:consistent-versions:
-    desc: check that the same version of something is used cross the whole codebase (e.g., Devbox, Node.js, ...)
-    deps:
-      - check:consistent-versions:devbox
-      - check:consistent-versions:nodejs
-
-  check:consistent-versions:devbox:
-    desc: check that the same Devbox version is used cross the whole codebase (e.g., `devbox.json`, GitHub Actions, ...)
-    internal: true
-    deps: [setup:development-environment]
-    vars:
-      EXPECTED_VERSION:
-        sh: jq --raw-output '.devbox_version.version' ./devbox.json
-      MISMATCHING_GITHUB_ACTIONS_WORKLOWS:
-        sh: >-
-          yq --no-doc
-          '.jobs.*.steps[] | select(.uses? | test("devbox-install-action")) | select(.with."devbox-version" != "{{ .EXPECTED_VERSION }}") | filename' 
-          .github/**/*.yaml
-    preconditions:
-      - sh: '[ -z "{{ .MISMATCHING_GITHUB_ACTIONS_WORKLOWS }}" ]'
-        msg: |
-          ERROR - Incorrect Devbox version used for GitHub Actions in the following files (expected '{{ .EXPECTED_VERSION }}'):
-            - {{ .MISMATCHING_GITHUB_ACTIONS_WORKLOWS | trim | splitList "\n" | join "\n  - " }}
-    cmd: exit 0 # All precodintions are fine.
-
-  check:consistent-versions:nodejs:
-    desc: check that the same Node.js version is used cross the whole codebase (e.g., Devbox, Dockerfile, ...)
-    internal: true
-    deps: [setup:development-environment]
-    vars:
-      EXPECTED_VERSION:
-        sh: jq --raw-output '.packages[] | select(test("^nodejs@")) | split("@")[1]' ./devbox.json
-      EXPECTED_MAJOR_VERSION: '{{ .EXPECTED_VERSION | splitList "." | first }}'
-      VERSION_IN_WORKSPACE_ENGINES:
-        sh: jq --raw-output '.engines.node' ./packages/package.json
-      MAJOR_VERSION_IN_DOCKERFILE:
-        sh: sed --quiet --regexp-extended 's/FROM.*nodejs([0-9]+).*/\1/p' ./packages/Dockerfile
-    preconditions:
-      - sh: '[ "{{ .VERSION_IN_WORKSPACE_ENGINES }}" = "{{ .EXPECTED_VERSION }}" ]'
-        msg: "ERROR - Node.js version in workspace engines '{{ .VERSION_IN_WORKSPACE_ENGINES }}' does not match expected version '{{ .EXPECTED_VERSION }}'"
-      - sh: '[ "{{ .MAJOR_VERSION_IN_DOCKERFILE }}" = "{{ .EXPECTED_MAJOR_VERSION }}" ]'
-        msg: "ERROR - Node.js version in Dockerfile '{{ .MAJOR_VERSION_IN_DOCKERFILE }}' does not match expected version '{{ .EXPECTED_MAJOR_VERSION }}'"
-    cmd: exit 0 # All precodintions are fine.
+      - general:fix
+      - github:fix
+      - packages:fix
 
   build:
-    desc: Build deployable artifacts like OCI images of workloads from the packages
-    vars:
-      GIT_COMMIT_HASH:
-        sh: git rev-parse HEAD
-      IMAGE_TAG: "{{ .IMAGE_TAG | default .GIT_COMMIT_HASH }}"
-    cmds:
-      - for: [test-client]
-        task: build:image
-        vars:
-          PACKAGE_FOLDER_NAME: "{{ .ITEM }}"
-          IMAGE_REFERENCE: "gcr.io/digitalservicebund/a2j-basisdienst-erv-versand-{{ .ITEM }}:{{ .IMAGE_TAG }}"
+    desc: build all deployable artifacts like OCI images
+    deps:
+      - packages:build
 
   verify:staged-changes:
     desc: verify list of staged files including automated fixes to be staged (requires list of staged files as argument)
@@ -360,15 +71,5 @@ tasks:
       - sh: test -z '{{ .CLI_ARGS }}'
         msg: "no list of files must be provided as command-line argument"
     deps:
-      - check:link-validity
-      - check:vulnerability
-
-vars:
-  # For tools that are not capable to properly discover files, respecting
-  # ignored files/paths. Includes staged as well as not yet tracked files.
-  # The most tricky aspect is to exclude tracked files that have been deleted.
-  ALL_PROJECT_FILES:
-    sh: >
-      git ls-files --cached --others --exclude-standard
-      | grep --fixed-strings --line-regexp --invert-match --file=<(git ls-files --deleted)
-      | tr '\n' ' '
+      - general:check:link-validity
+      - general:check:vulnerability

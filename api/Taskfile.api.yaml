@@ -1,0 +1,28 @@
+# $schema: https://taskfile.dev/schema.json
+version: 3.0
+
+tasks:
+  api:check:
+    internal: true
+    deps:
+      - check:asyncapi
+
+  check:asyncapi:
+    desc: validate AsyncAPI specifications (supports list of files as argument)
+    deps: [setup:development-environment]
+    vars:
+      FILES: '{{ .CLI_ARGS_LIST | join "\n" }}'
+      FILTERED_FILES: '{{ regexFindAll "(?m)^.*\\.asyncapi\\.yaml$" .FILES -1 | join " " }}'
+    if: "{{ empty .FILES | or (not (empty .FILTERED_FILES)) }}"
+    dir: "{{ .TASKFILE_DIR }}"
+    cmd: |
+      status=0
+
+      for file in {{ .FILTERED_FILES | default "./*.asyncapi.yaml" }}; do
+        output="$(asyncapi validate --fail-severity=warn "$file" 2>&1)" || { 
+          echo "$output"
+          status=1
+        }
+      done
+
+      exit $status

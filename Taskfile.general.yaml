@@ -1,0 +1,226 @@
+# $schema: https://taskfile.dev/schema.json
+version: 3.0
+
+tasks:
+  ensure:development-environment:
+    desc: ensure the tooling for the development environment is available and active
+    internal: true
+    run: once
+    cmd: |
+      if ! command -v devbox >/dev/null || ! command -v nix >/dev/null; then
+        echo "Warning: Tooling for development environment not available. You are on your own!";
+      elif test -z $DEVBOX_SHELL_ENABLED; then
+        echo "Warning: Development environment is currently not activated!";
+      fi
+
+  general:setup:
+    internal: true
+    deps:
+      - setup:development-environment
+      - setup:git-hook-manager
+      - setup:vale
+
+  setup:development-environment:
+    desc: set up the development environment and install packages
+    internal: true
+    deps: [ensure:development-environment]
+    if: command -v devbox && command -v nix
+    vars:
+      CHECKSUM_FILE: "{{ .ROOT_DIR }}/.task/checksum/setup-development-environment"
+    # Custom implementation of a cache instead of using `sources` property,
+    # because Task does not update the hash when the task exits with non zero.
+    status:
+      - test -f '{{ .CHECKSUM_FILE }}'
+      - md5sum --check --status '{{ .CHECKSUM_FILE }}'
+    run: once
+    dir: "{{ .ROOT_DIR }}"
+    cmd: |
+      output=$(devbox install 2>&1 | tee /dev/stderr)
+
+      mkdir --parents "$(dirname '{{ .CHECKSUM_FILE }}')"
+      md5sum devbox.json devbox.lock > '{{ .CHECKSUM_FILE }}'
+
+      # Check if environment actually changed or was alrady up to date.
+      if grep --quiet "Computed the Devbox environment" <<< "$output"; then
+        echo "ATTENTION - The development environment was updated. If you tried to run a task, please retry again."
+        exit 1 # Abort, because else all depending tasks won't run with the updated environment.
+      # else: Environment was already updated external to this task. Just updated checksum.
+      fi
+
+  setup:git-hook-manager:
+    desc: set up integration of hooks for version control system events
+    internal: true
+    deps: [setup:development-environment]
+    sources: ["{{ .ROOT_DIR }}/lefthook.yaml"]
+    run: once
+    dir: "{{ .ROOT_DIR }}"
+    cmd: lefthook install
+
+  setup:vale:
+    desc: set up Vale by syncing/downloading configured style packages
+    internal: true
+    deps: [setup:development-environment]
+    sources: ["{{ .ROOT_DIR }}/.vale.ini"]
+    run: once
+    dir: "{{ .ROOT_DIR }}"
+    cmd: vale sync
+
+  general:check:
+    internal: true
+    deps:
+      - check:format
+      - check:markdown-lints
+      - check:spell-and-style
+      - check:link-validity
+      - check:license
+      - check:vulnerability
+      - check:file-and-directory-names
+      - check:consistent-versions
+
+  check:format:
+    desc: check for structural formatting of files (supports list of files as argument)
+    deps: [setup:development-environment]
+    silent: false
+    dir: "{{ .ROOT_DIR }}"
+    # See ./documentation/tool-usage/prettier.md#issues-with-ignore-files
+    cmd: >
+      prettier --check
+      --ignore-unknown --no-error-on-unmatched-pattern
+      --log-level warn
+      {{ .CLI_ARGS | default .ALL_PROJECT_FILES }}
+
+  check:markdown-lints:
+    desc: check Markdown files for semantic rules (supports list of files as argument)
+    deps: [setup:development-environment]
+    vars:
+      FILES: '{{ .CLI_ARGS_LIST | join "\n" }}'
+      FILTERED_FILES: '{{ regexFindAll "(?m)^.*\\.md$" .FILES -1 | join " " }}'
+      ALL_FILES: "{{ .ROOT_DIR }}/**/*.md"
+    if: "{{ empty .FILES | or (not (empty .FILTERED_FILES)) }}"
+    cmd: markdownlint-cli2 '{{ .FILTERED_FILES | default .ALL_FILES }}'
+
+  check:spell-and-style:
+    desc: check spelling and technical writing style in prose (supports list of files as argument)
+    deps: [setup:vale]
+    dir: "{{ .ROOT_DIR }}"
+    # See ./documentation/tool-usage/vale.md#missing-support-for-ignore-files
+    cmd: vale --output=line {{ .CLI_ARGS | default .ALL_PROJECT_FILES }}
+
+  check:link-validity:
+    desc: check if external and internal links are still working (supports list of files as argument)
+    deps: [setup:development-environment]
+    # Make Lychee silent if all links are valid to avoid noise.
+    cmd: |
+      output="$(lychee --no-progress --verbose {{ .CLI_ARGS | default .ROOT_DIR }} 2>&1)" || true
+
+      # Can't use exit code of Lychee, because Task doesn't allow noerrexit option
+      if grep --quiet "Issues found" <<< "$output"; then
+        echo $output
+        exit 1
+      fi
+
+  check:license:
+    desc: audit licenses for npm packages using Trivy
+    deps: [setup:development-environment]
+    env:
+      TRIVY_CACHE_DIR: ./.task/cache/trivy
+    dir: "{{ .ROOT_DIR }}"
+    cmd: trivy fs --scanners license --exit-code 1 --include-dev-deps --severity HIGH,CRITICAL --quiet --table-mode detailed ./
+
+  check:vulnerability:
+    desc: scan the codebase for vulnerabilities using Trivy
+    deps: [setup:development-environment]
+    env:
+      TRIVY_CACHE_DIR: ./.task/cache/trivy
+    dir: "{{ .ROOT_DIR }}"
+    cmd: trivy fs --scanners vuln --exit-code 1 --include-dev-deps --severity HIGH,CRITICAL --quiet --table-mode detailed ./
+
+  check:file-and-directory-names:
+    desc: ensure all file and directory names follow the naming scheme (supports list of files as argument)
+    deps: [setup:development-environment]
+    dir: "{{ .ROOT_DIR }}"
+    cmd: ls_lint {{ .CLI_ARGS | default .ALL_PROJECT_FILES }}
+
+  check:consistent-versions:
+    desc: check that the same version of something is used cross the whole codebase (e.g., Devbox, Node.js, ...)
+    deps:
+      - check:consistent-versions:devbox
+      - check:consistent-versions:nodejs
+
+  check:consistent-versions:devbox:
+    desc: check that the same Devbox version is used cross the whole codebase (e.g., `devbox.json`, GitHub Actions, ...)
+    deps: [setup:development-environment]
+    dir: "{{ .ROOT_DIR }}"
+    vars:
+      EXPECTED_VERSION:
+        sh: jq --raw-output '.devbox_version.version' ./devbox.json
+      MISMATCHING_GITHUB_ACTIONS_WORKLOWS:
+        sh: >-
+          yq --no-doc
+          '.jobs.*.steps[] | select(.uses? | test("devbox-install-action")) | select(.with."devbox-version" != "{{ .EXPECTED_VERSION }}") | filename' 
+          .github/**/*.yaml
+    preconditions:
+      - sh: '[ -z "{{ .MISMATCHING_GITHUB_ACTIONS_WORKLOWS }}" ]'
+        msg: |
+          ERROR - Incorrect Devbox version used for GitHub Actions in the following files (expected '{{ .EXPECTED_VERSION }}'):
+            - {{ .MISMATCHING_GITHUB_ACTIONS_WORKLOWS | trim | splitList "\n" | join "\n  - " }}
+    cmd: exit 0 # All precodintions are fine.
+
+  check:consistent-versions:nodejs:
+    desc: check that the same Node.js version is used cross the whole codebase (e.g., Devbox, Dockerfile, ...)
+    deps: [setup:development-environment]
+    dir: "{{ .ROOT_DIR }}"
+    vars:
+      EXPECTED_VERSION:
+        sh: jq --raw-output '.packages[] | select(test("^nodejs@")) | split("@")[1]' ./devbox.json
+      EXPECTED_MAJOR_VERSION: '{{ .EXPECTED_VERSION | splitList "." | first }}'
+      VERSION_IN_WORKSPACE_ENGINES:
+        sh: jq --raw-output '.engines.node' ./packages/package.json
+      MAJOR_VERSION_IN_DOCKERFILE:
+        sh: sed --quiet --regexp-extended 's/FROM.*nodejs([0-9]+).*/\1/p' ./packages/Dockerfile
+    preconditions:
+      - sh: '[ "{{ .VERSION_IN_WORKSPACE_ENGINES }}" = "{{ .EXPECTED_VERSION }}" ]'
+        msg: "ERROR - Node.js version in workspace engines '{{ .VERSION_IN_WORKSPACE_ENGINES }}' does not match expected version '{{ .EXPECTED_VERSION }}'"
+      - sh: '[ "{{ .MAJOR_VERSION_IN_DOCKERFILE }}" = "{{ .EXPECTED_MAJOR_VERSION }}" ]'
+        msg: "ERROR - Node.js version in Dockerfile '{{ .MAJOR_VERSION_IN_DOCKERFILE }}' does not match expected version '{{ .EXPECTED_MAJOR_VERSION }}'"
+    cmd: exit 0 # All precodintions are fine.
+
+  general:fix:
+    internal: true
+    deps:
+      - fix:format
+      - fix:markdown-lints
+
+  fix:format:
+    desc: fix the structural formatting of files (supports list of files as argument)
+    deps: [setup:development-environment]
+    dir: "{{ .ROOT_DIR }}"
+    # See ./documentation/tool-usage/prettier.md#issues-with-ignore-files
+    cmd: >
+      prettier --write
+      --ignore-unknown --no-error-on-unmatched-pattern
+      --log-level warn
+      {{ .CLI_ARGS | default .ALL_PROJECT_FILES  }}
+
+  fix:markdown-lints:
+    desc: apply automated fixes for linting issues for Markdown files where possible (supports list of files as argument)
+    deps: [setup:development-environment]
+    vars:
+      FILES: '{{ .CLI_ARGS_LIST | join "\n" }}'
+      FILTERED_FILES: '{{ regexFindAll "(?m)^.*\\.md$" .FILES -1 | join " " }}'
+      ALL_FILES: "{{ .ROOT_DIR }}/**/*.md"
+    if: "{{ empty .FILES | or (not (empty .FILTERED_FILES)) }}"
+    cmd: markdownlint-cli2 --fix '{{ .FILTERED_FILES | default .ALL_FILES }}'
+
+vars:
+  # For tools that are not capable to properly discover files, respecting
+  # ignored files/paths. Includes staged as well as not yet tracked files.
+  # The most tricky aspect is to exclude tracked files that have been deleted.
+  ALL_PROJECT_FILES:
+    sh: >
+      git ls-files --cached --others --exclude-standard
+      | grep --fixed-strings --line-regexp --invert-match --file=<(git ls-files --deleted)
+      | tr '\n' ' '
+
+  ROOT_DIR:
+    sh: git rev-parse --show-toplevel

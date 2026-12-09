@@ -1,0 +1,49 @@
+# $schema: https://taskfile.dev/schema.json
+version: 3.0
+output: prefixed
+silent: true
+
+tasks:
+  github:check:
+    internal: true
+    deps:
+      - check:github-actions-lints
+      - check:github-actions-security
+
+  check:github-actions-lints:
+    desc: check GitHub Actions workflows for semantic rules (supports list of files as argument)
+    deps: [setup:development-environment]
+    vars:
+      FILES: '{{ .CLI_ARGS_LIST | join "\n" }}'
+      FILTERED_FILES: '{{ regexFindAll "(?m)^\\.github/workflows/.*$" .FILES -1 | join " " }}'
+    if: "{{ empty .FILES | or (not (empty .FILTERED_FILES)) }}"
+    cmd: actionlint {{ .FILTERED_FILES | default "" }}
+
+  check:github-actions-security:
+    desc: check GitHub Actions workflows for security issues (supports list of files as argument)
+    deps: [setup:development-environment]
+    env:
+      GITHUB_TOKEN:
+        sh: echo "${GITHUB_TOKEN:-$(gh auth token 2>/dev/null || true)}"
+    vars:
+      FILES: '{{ .CLI_ARGS_LIST | join "\n" }}'
+      FILTERED_FILES: '{{ regexFindAll "(?m)^\\.github/.*$" .FILES -1 | join " " }}'
+    if: "{{ empty .FILES | or (not (empty .FILTERED_FILES)) }}"
+    dir: "{{ .TASKFILE_DIR }}"
+    cmd: zizmor --persona=pedantic --quiet --cache-dir ./.task/zizmor {{ .FILTERED_FILES | default "./" }}
+
+  github:fix:
+    internal: true
+    deps:
+      - fix:github-actions-security
+
+  fix:github-actions-security:
+    desc: apply automated fixed for security issues in GitHub Actions workflows where possible (supports list of files as argument)
+    deps: [setup:development-environment]
+    vars:
+      GITHUB_TOKEN:
+        sh: echo "${GITHUB_TOKEN:-$(gh auth token 2>/dev/null || true)}"
+      FILES: '{{ .CLI_ARGS_LIST | join "\n" }}'
+      FILTERED_FILES: '{{ regexFindAll "(?m)^\\.github/.*$" .FILES -1 | join " " }}'
+    if: "{{ empty .FILES | or (not (empty .FILTERED_FILES)) }}"
+    cmd: zizmor --persona=pedantic --quiet --fix --cache-dir ./.task/zizmor {{ .FILTERED_FILES | default "./" }}

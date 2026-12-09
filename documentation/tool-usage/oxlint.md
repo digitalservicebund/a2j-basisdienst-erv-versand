@@ -6,7 +6,7 @@
 
 ## Use Through Task
 
-Oxlint is wired into `task check:lint` and `task fix:lint`. The internal leaf tasks `check:lint:typescript` and `fix:lint:typescript` keep the public task surface aligned with the repository task taxonomy.
+Oxlint is wired into the `task check` and `task fix`.
 
 ## Configuration as JSON Not TypeScript
 

@@ -71,3 +71,6 @@ Felger
 Proselint
 [Vv]itest
 Dockerfile
+Taskfile(s?)
+subtree
+namespaced

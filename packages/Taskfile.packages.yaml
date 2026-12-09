@@ -1,10 +1,70 @@
 # $schema: https://taskfile.dev/schema.json
-# Depends on tasks of the [parent Taskfile](../Taskfile.yml) based on flattening.
 version: 3.0
-output: prefixed
-silent: true
 
 tasks:
+  packages:setup:
+    internal: true
+    deps:
+      - setup:runtime-dependencies
+
+  setup:runtime-dependencies:
+    desc: set up development work with runtime dependencies for Node.js
+    deps: [setup:development-environment]
+    sources: ["{{ .TASKFILE_DIR }}/pnpm-lock.yaml"]
+    run: once
+    dir: "{{ .TASKFILE_DIR }}"
+    cmd: pnpm install
+
+  packages:check:
+    internal: true
+    deps:
+      - check:types-in-code
+      - check:typescript-lints
+
+  check:types-in-code:
+    desc: check that all types all packages are correct according to the TypeScript compiler
+    deps: [setup:runtime-dependencies]
+    dir: "{{ .TASKFILE_DIR }}"
+    cmd: pnpm exec tsc --build
+
+  check:typescript-lints:
+    desc: check TypeScript files for semantic rules (supports list of files as argument)
+    deps: [setup:runtime-dependencies]
+    vars:
+      FILES: '{{ .CLI_ARGS_LIST | join "\n" }}'
+      FILTERED_FILES: '{{ regexFindAll "(?m)^.*\\.(ts|tsx)$" .FILES -1 | join " " }}'
+    if: "{{ empty .FILES | or (not (empty .FILTERED_FILES)) }}"
+    dir: "{{ .TASKFILE_DIR }}"
+    cmd: oxlint --no-error-on-unmatched-pattern {{ .FILTERED_FILES | default "." }}
+
+  packages:fix:
+    internal: true
+    deps:
+      - fix:typescript-lints
+
+  fix:typescript-lints:
+    desc: apply automated fixes for linting issues in TypeScript files where possible (supports list of files as argument)
+    deps: [setup:runtime-dependencies]
+    vars:
+      FILES: '{{ .CLI_ARGS_LIST | join "\n" }}'
+      FILTERED_FILES: '{{ regexFindAll "(?m)^.*\\.(ts|tsx)$" .FILES -1 | join " " }}'
+    if: "{{ empty .FILES | or (not (empty .FILTERED_FILES)) }}"
+    dir: "{{ .TASKFILE_DIR }}"
+    cmd: oxlint --fix --fix-suggestions --no-error-on-unmatched-pattern {{ .FILTERED_FILES | default "." }}
+
+  packages:build:
+    internal: true
+    vars:
+      GIT_COMMIT_HASH:
+        sh: git rev-parse HEAD
+      IMAGE_TAG: "{{ .IMAGE_TAG | default .GIT_COMMIT_HASH }}"
+    cmds:
+      - for: [test-client]
+        task: build:image
+        vars:
+          PACKAGE_FOLDER_NAME: "{{ .ITEM }}"
+          IMAGE_REFERENCE: "gcr.io/digitalservicebund/a2j-basisdienst-erv-versand-{{ .ITEM }}:{{ .IMAGE_TAG }}"
+
   build:image:
     desc: Package a given package of the workspace a Node.js application in an OCI image
     summary: >-
