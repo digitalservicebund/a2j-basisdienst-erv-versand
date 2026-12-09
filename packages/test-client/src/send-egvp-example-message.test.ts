@@ -1,5 +1,8 @@
-import { test, expect } from "vitest";
+import { describe, expect, it } from "vitest";
 
-test("send EGVP test message", () => {
-  expect(1 + 1).toEqual(2);
+describe("send EGVP test message", () => {
+  it("runs a basic assertion", () => {
+    expect.hasAssertions();
+    expect(1 + 1).toBe(2);
+  });
 });

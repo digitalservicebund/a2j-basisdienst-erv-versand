@@ -120,6 +120,7 @@ tasks:
   check:lint:
     desc: check for semantic rules (supports list of files as argument)
     deps:
+      - check:lint:typescript
       - check:lint:markdown
       - check:lint:continuous-integration-workflows
       - check:lint:continuous-integration-workflows:security
@@ -128,8 +129,29 @@ tasks:
   fix:lint:
     desc: apply automated fixes for linting issues where possible (supports list of files as argument)
     deps:
+      - fix:lint:typescript
       - fix:lint:markdown
       - fix:lint:continuous-integration-workflows:security
+
+  check:lint:typescript:
+    desc: check TypeScript files for semantic rules (supports list of files as argument)
+    internal: true
+    deps: [setup:runtime-dependencies]
+    vars:
+      FILES: '{{ .CLI_ARGS_LIST | join "\n" }}'
+      FILTERED_FILES: '{{ regexFindAll "(?m)^.*\\.(ts|tsx)$" .FILES -1 | join " " }}'
+    if: "{{ empty .FILES | or (not (empty .FILTERED_FILES)) }}"
+    cmd: oxlint --no-error-on-unmatched-pattern {{ .FILTERED_FILES | default .ROOT_DIR }}
+
+  fix:lint:typescript:
+    desc: apply automated fixes for linting issues in TypeScript files where possible (supports list of files as argument)
+    internal: true
+    deps: [setup:runtime-dependencies]
+    vars:
+      FILES: '{{ .CLI_ARGS_LIST | join "\n" }}'
+      FILTERED_FILES: '{{ regexFindAll "(?m)^.*\\.(ts|tsx)$" .FILES -1 | join " " }}'
+    if: "{{ empty .FILES | or (not (empty .FILTERED_FILES)) }}"
+    cmd: oxlint --fix --fix-suggestions --no-error-on-unmatched-pattern {{ .FILTERED_FILES | default .ROOT_DIR }}
 
   check:lint:markdown:
     desc: check Markdown files for semantic rules (supports list of files as argument)

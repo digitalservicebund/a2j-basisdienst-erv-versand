@@ -67,5 +67,6 @@ XJustiz
 Niko
 Felger
 [Pp]npm
-Oxlint
+[Oo]xlint
 Proselint
+[Vv]itest
