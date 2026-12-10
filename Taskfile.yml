@@ -91,9 +91,16 @@ vars:
 
   TRIVY_CACHE_DIR: "{{ .ROOT_DIR }}/.task/cache/trivy"
 
+  ARTIFACT_DIRECTORY:
+    sh: |
+      DIRECTORY="{{ .ROOT_DIR }}/.artifacts"
+      rm --recursive --force $DIRECTORY > /dev/null
+      mkdir --parent $DIRECTORY > /dev/null
+      echo $DIRECTORY
+
   REPORT_OUTPUT_DIRECTORY:
     sh: |
-      DIRECTORY="{{ .ROOT_DIR }}/.reports"
+      DIRECTORY="{{ .ARTIFACT_DIRECTORY }}/reports"
       rm --recursive --force $DIRECTORY > /dev/null
       mkdir --parent $DIRECTORY > /dev/null
       echo $DIRECTORY
