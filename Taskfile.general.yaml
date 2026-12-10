@@ -122,10 +122,8 @@ tasks:
   check:license:
     desc: audit licenses for npm packages using Trivy
     deps: [setup:development-environment]
-    env:
-      TRIVY_CACHE_DIR: "{{ .TRIVY_CACHE_DIR }}"
     dir: "{{ .ROOT_DIR }}"
-    cmd: trivy fs --scanners license --exit-code 1 --include-dev-deps --severity HIGH,CRITICAL --quiet --table-mode detailed ./
+    cmd: trivy fs --scanners license --exit-code 1 --include-dev-deps --severity HIGH,CRITICAL --table-mode detailed ./
 
   check:vulnerabilities-in-filesystem:
     desc: scan the codebase for vulnerabilities using Trivy
@@ -136,13 +134,10 @@ tasks:
       JSON_REPORT_FILE: "{{ .REPORT_FOLDER }}/filesystem.json"
       SARIF_REPORT_FILE: "{{ .REPORT_FOLDER }}/filesystem.sarif"
       AUTOMATION_DETAILS_ID: "filesystem/"
-    env:
-      TRIVY_CACHE_DIR: "{{ .TRIVY_CACHE_DIR }}"
     cmds:
       - mkdir --parents '{{ .REPORT_FOLDER }}'
       - |
         trivy filesystem \
-          --quiet \
           --scanners='{{ .SCANNERS }}' \
           --include-dev-deps \
           --format=json \
@@ -215,7 +210,7 @@ tasks:
       VERSION_IN_WORKSPACE_ENGINES:
         sh: jq --raw-output '.engines.node' ./packages/package.json
       MAJOR_VERSION_IN_DOCKERFILE:
-        sh: sed --quiet --regexp-extended 's/FROM.*nodejs([0-9]+).*/\1/p' ./packages/Dockerfile
+        sh: sed --quiet --regexp-extended 's/FROM.*nodejs([0-9]+).*/\1/p' ./packages/base-image.Dockerfile
     preconditions:
       - sh: '[ "{{ .VERSION_IN_WORKSPACE_ENGINES }}" = "{{ .EXPECTED_VERSION }}" ]'
         msg: "ERROR - Node.js version in workspace engines '{{ .VERSION_IN_WORKSPACE_ENGINES }}' does not match expected version '{{ .EXPECTED_VERSION }}'"

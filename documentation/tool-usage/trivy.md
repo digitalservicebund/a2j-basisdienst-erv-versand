@@ -9,8 +9,8 @@ across our dependencies and codebase.
 ## Caching
 
 To keep Trivy fast in both local development and GitHub Actions, the repository
-pins `TRIVY_CACHE_DIR`. This gives both environments the same cache location
-relative to the repository root.
+pins caching directory in the configuration. This gives both environments the
+same cache location relative to the repository root.
 
 Locally, the database persists on disk across repeated Task runs as long as the
 workspace remains intact. In GitHub Actions, the same directory is restored and
