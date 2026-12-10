@@ -34,7 +34,7 @@ export async function sendMessage(
   );
   const xjustizMessageXmlFilePath = path.join(
     messageWorkingDirectoryPath,
-    `xjustiz_nachricht.xml`,
+    `xjustiz-nachricht.xml`,
   );
 
   await writeDataArtifactToWorkingDirectoryFile(
@@ -358,7 +358,7 @@ if (import.meta.vitest) {
         process.env["SENDER_MESSAGE_BOX_PASSWORD"]!,
       );
       const xjustizMessage = readFileSync(
-        new URL("./xjustiz_nachricht.xml", import.meta.url),
+        new URL("./xjustiz-nachricht.xml", import.meta.url),
       );
 
       await sendMessage(
@@ -372,7 +372,7 @@ if (import.meta.vitest) {
       const { readFileSync } = await import("node:fs");
 
       const xjustizMessage = readFileSync(
-        new URL("./xjustiz_nachricht.xml", import.meta.url),
+        new URL("./xjustiz-nachricht.xml", import.meta.url),
         "utf-8",
       );
       const vibilia = vibiliaAdapter(

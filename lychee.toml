@@ -5,6 +5,9 @@ exclude = [
   "https://github.com/digitalservicebund/a2j-architecture",
   # local test endpoint, not a link to validate.
   "http://localhost:8080/",
-  # Problem type identifiers are URIs, not links to browse.
-  "https://schemas.service.justiz.de/basisdienst/erv/problems/unknown-problem",
+  # Schema and problem type identifiers are not hosted resources.
+  '^https[:]//schemas[.]service[.]justiz[.]de/basisdienst/erv/([a-z0-9-]+/){1,2}v[0-9]+$',
+  '^https[:]//schemas[.]service[.]justiz[.]de/basisdienst/erv/problems/(unknown-problem|receiver-unknown|payload-invalid)$',
+  # Placeholder used in data artifact examples and tests.
+  '^https[:]//some[.]upstream[.]context/some/resource([?].*)?$',
 ]
