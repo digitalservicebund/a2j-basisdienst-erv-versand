@@ -73,3 +73,22 @@ tasks:
     deps:
       - general:check:link-validity
       - general:check:vulnerabilities-in-filesystem
+
+vars:
+  # For tools that are not capable to properly discover files, respecting
+  # ignored files/paths. Includes staged as well as not yet tracked files.
+  # The most tricky aspect is to exclude tracked files that have been deleted.
+  ALL_PROJECT_FILES:
+    sh: >
+      git ls-files --cached --others --exclude-standard
+      | grep --fixed-strings --line-regexp --invert-match --file=<(git ls-files --deleted)
+      | tr '\n' ' '
+
+  TRIVY_CACHE_DIR: "{{ .ROOT_DIR }}/.task/cache/trivy"
+
+  REPORT_OUTPUT_DIRECTORY:
+    sh: |
+      DIRECTORY="{{ .ROOT_DIR }}/.reports"
+      rm --recursive --force $DIRECTORY > /dev/null
+      mkdir --parent $DIRECTORY > /dev/null
+      echo $DIRECTORY

@@ -259,12 +259,3 @@ vars:
       git ls-files --cached --others --exclude-standard
       | grep --fixed-strings --line-regexp --invert-match --file=<(git ls-files --deleted)
       | tr '\n' ' '
-
-  TRIVY_CACHE_DIR: "{{ .ROOT_DIR }}/.task/cache/trivy"
-
-  REPORT_OUTPUT_DIRECTORY:
-    sh: |
-      DIRECTORY="{{ .ROOT_DIR }}/.reports"
-      rm --recursive --force $DIRECTORY > /dev/null
-      mkdir --parent $DIRECTORY > /dev/null
-      echo $DIRECTORY

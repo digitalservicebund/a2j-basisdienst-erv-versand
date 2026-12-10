@@ -37,6 +37,56 @@ tasks:
     dir: "{{ .TASKFILE_DIR }}"
     cmd: oxlint --no-error-on-unmatched-pattern {{ .FILTERED_FILES | default "." }}
 
+  check:vulnerabilities-in-image:
+    desc: Scan a given OCI container image for vulnerabilities - produces reports
+    deps: [setup:development-environment]
+    requires:
+      vars:
+        - IMAGE_REFERENCE
+        - COMPONENT_NAME # Used for reporting (e.g., injected into thel SARIF automation details).
+    vars:
+      SCANNERS: "vuln"
+      REPORT_FOLDER: "{{ .REPORT_OUTPUT_DIRECTORY }}/vulnerability-scans"
+      JSON_REPORT_FILE: "{{ .REPORT_FOLDER }}/{{ .COMPONENT_NAME }}.json"
+      SARIF_REPORT_FILE: "{{ .REPORT_FOLDER }}/{{ .COMPONENT_NAME }}.sarif"
+      AUTOMATION_DETAILS_ID: "{{ .COMPONENT_NAME }}/"
+    env:
+      TRIVY_CACHE_DIR: "{{ .TRIVY_CACHE_DIR }}"
+    cmds:
+      - mkdir --parents '{{ .REPORT_FOLDER }}'
+      - |
+        trivy image \
+          --quiet \
+          --scanners='{{ .SCANNERS }}' \
+          --format=json \
+          --output='{{ .JSON_REPORT_FILE }}' \
+          --image-src='{{ .OCI_IMAGE_BUILD_TOOL }} \
+          '{{ .IMAGE_REFERENCE }}'
+      - |
+        trivy convert \
+          --format=sarif \
+          --severity=CRITICAL,HIGH \
+          --output='{{ .SARIF_REPORT_FILE }}' \
+         '{{ .JSON_REPORT_FILE }}'
+      - |
+        REPORT=$(cat '{{ .SARIF_REPORT_FILE }}')
+
+        jq '.runs[0].automationDetails.id = "{{ .AUTOMATION_DETAILS_ID }}"' \
+          > '{{ .SARIF_REPORT_FILE }}' <<< "$REPORT"
+
+        # Double check, because otherwise reports overwrite each other silently (jq has no in-file replacement).
+        jq --exit-status \
+          'if .runs[0].automationDetails.id != "{{ .AUTOMATION_DETAILS_ID }}" then error("failed to inject component name into SARIF report") end' \
+          '{{ .SARIF_REPORT_FILE }}' > /dev/null
+      - defer: '{{ if .EXIT_CODE }} echo "Vulnerability report saved at: {{ .SARIF_REPORT_FILE }}" {{end}}'
+      - |
+        trivy convert \
+          --scanners='{{ .SCANNERS }}' \
+          --severity=CRITICAL,HIGH \
+          --format=table --table-mode=detailed \
+          --exit-code=1 \
+          '{{ .JSON_REPORT_FILE }}'
+
   packages:fix:
     internal: true
     deps:
@@ -54,16 +104,30 @@ tasks:
 
   packages:build:
     internal: true
-    vars:
-      GIT_COMMIT_HASH:
-        sh: git rev-parse HEAD
-      IMAGE_TAG: "{{ .IMAGE_TAG | default .GIT_COMMIT_HASH }}"
     cmds:
-      - for: [test-client]
-        task: build:image
+      - for:
+          var: COMPONENTS
+        task: build:component
         vars:
-          PACKAGE_FOLDER_NAME: "{{ .ITEM }}"
-          IMAGE_REFERENCE: "gcr.io/digitalservicebund/a2j-basisdienst-erv-versand-{{ .ITEM }}:{{ .IMAGE_TAG }}"
+          PACKAGE_FOLDER_NAME: "{{ .ITEM.PACKAGE_FOLDER_NAME }}"
+          IMAGE_REFERENCE: "{{ .ITEM.IMAGE_REFERENCE }}"
+          BUILD_IMAGE_OPTIONS: { ref: .BUILD_IMAGE_OPTIONS | default (dict) }
+
+  build:component:
+    internal: true
+    requires:
+      vars:
+        - PACKAGE_FOLDER_NAME
+        - IMAGE_REFERENCE
+    cmds:
+      - task: build:image
+        vars:
+          PACKAGE_FOLDER_NAME: "{{ .PACKAGE_FOLDER_NAME }}"
+          IMAGE_REFERENCE: "{{ .IMAGE_REFERENCE }}"
+      - task: check:vulnerabilities-in-image
+        vars:
+          IMAGE_REFERENCE: "{{ .IMAGE_REFERENCE }}"
+          COMPONENT_NAME: "{{ .PACKAGE_FOLDER_NAME }}"
 
   build:image:
     desc: Package a given package of the workspace a Node.js application in an OCI image
@@ -106,8 +170,7 @@ tasks:
       - sh: '[[ -d "{{ .TASKFILE_DIR }}/{{ .PACKAGE_FOLDER_NAME }}" ]]'
         msg: 'No package found workspace in folder named "{{ .PACKAGE_FOLDER_NAME }}"'
 
-      - &precondition_oci_build_tool_found
-        sh: '[[ -n "{{ .OCI_IMAGE_BUILD_TOOL }}" ]]'
+      - sh: '[[ -n "{{ .OCI_IMAGE_BUILD_TOOL }}" ]]'
         msg: |
           No OCI image build tool found
           Only Docker compatible tools are suppported (e.g., podman). Install one, or set the OCI_IMAGE_BUILD_TOOL environment variable.
@@ -134,6 +197,13 @@ tasks:
           .
 
 vars:
+  GIT_COMMIT_HASH:
+    sh: git rev-parse HEAD
+  COMPONENTS:
+    map:
+      test-client:
+        PACKAGE_FOLDER_NAME: test-client
+        IMAGE_REFERENCE: "gcr.io/digitalservicebund/a2j-basisdienst-erv-versand-test-client:{{ .GIT_COMMIT_HASH }}"
   OCI_IMAGE_BUILD_TOOL:
     sh: |
       if [[ -n "${OCI_IMAGE_BUILD_TOOL}" ]]; then echo "$OCI_IMAGE_BUILD_TOOL"
