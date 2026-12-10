@@ -3,4 +3,8 @@ cache = true # Per default, valid for 1 day.
 exclude = [
   # Yet a private GitHub repository. Requires authentication token to validate.
   "https://github.com/digitalservicebund/a2j-architecture",
+  # local test endpoint, not a link to validate.
+  "http://localhost:8080/",
+  # Problem type identifiers are URIs, not links to browse.
+  "https://schemas.service.justiz.de/basisdienst/erv/problems/unknown-problem",
 ]
