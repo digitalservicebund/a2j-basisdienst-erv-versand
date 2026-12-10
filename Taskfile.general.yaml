@@ -133,7 +133,6 @@ tasks:
       REPORT_FOLDER: "{{ .REPORT_OUTPUT_DIRECTORY }}/vulnerability-scans"
       JSON_REPORT_FILE: "{{ .REPORT_FOLDER }}/filesystem.json"
       SARIF_REPORT_FILE: "{{ .REPORT_FOLDER }}/filesystem.sarif"
-      AUTOMATION_DETAILS_ID: "filesystem/"
     cmds:
       - mkdir --parents '{{ .REPORT_FOLDER }}'
       - |
@@ -149,16 +148,10 @@ tasks:
           --severity=CRITICAL,HIGH \
           --output='{{ .SARIF_REPORT_FILE }}' \
          '{{ .JSON_REPORT_FILE }}'
-      - |
-        REPORT=$(cat '{{ .SARIF_REPORT_FILE }}')
-
-        jq '.runs[0].automationDetails.id = "{{ .AUTOMATION_DETAILS_ID }}"' \
-          > '{{ .SARIF_REPORT_FILE }}' <<< "$REPORT"
-
-        # Double check, because otherwise reports overwrite each other silently (jq has no in-file replacement).
-        jq --exit-status \
-          'if .runs[0].automationDetails.id != "{{ .AUTOMATION_DETAILS_ID }}" then error("failed to inject component name into SARIF report") end' \
-          '{{ .SARIF_REPORT_FILE }}' > /dev/null
+      - task: general:inject-category-into-sarif-report
+        vars:
+          SARIF_REPORT_FILE: { ref: .SARIF_REPORT_FILE }
+          CATEGORY_NAME: filesystem
       - defer: '{{ if .EXIT_CODE }} echo "Vulnerability report saved at: {{ .SARIF_REPORT_FILE }}" {{end}}'
       - |
         trivy convert \
@@ -244,6 +237,24 @@ tasks:
       ALL_FILES: "{{ .ROOT_DIR }}/**/*.md"
     if: "{{ empty .FILES | or (not (empty .FILTERED_FILES)) }}"
     cmd: markdownlint-cli2 --fix '{{ .FILTERED_FILES | default .ALL_FILES }}'
+
+  general:inject-category-into-sarif-report: # Avoid naming collision of duplicate task cross Taskfiles.
+    internal: true
+    requires:
+      vars:
+        - SARIF_REPORT_FILE
+        - CATEGORY_NAME
+    cmd: |
+      REPORT=$(cat '{{ .SARIF_REPORT_FILE }}')
+
+      # Mind the trailing slash.
+      jq '.runs[0].automationDetails.id = "{{ .CATEGORY_NAME }}/"' \
+        > '{{ .SARIF_REPORT_FILE }}' <<< "$REPORT"
+
+      # Double check, because otherwise reports overwrite each other silently (jq has no in-file replacement).
+      jq --exit-status \
+        'if .runs[0].automationDetails.id != "{{ .CATEGORY_NAME }}/" then error("failed to inject category into SARIF report") end' \
+        '{{ .SARIF_REPORT_FILE }}' > /dev/null
 
 vars:
   # For tools that are not capable to properly discover files, respecting

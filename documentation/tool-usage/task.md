@@ -114,6 +114,10 @@ High level composed workflows to verify staged changes or for continuous
 integration pipelines.
 _Example:_ `verify:staged-changes`
 
+Local tasks that are purely internal to produce reasonable Taskfiles in terms of
+"clean code" must not follow any taxonomy and should have no namespaces (e.g.,
+`extract-data-from-report`, `cleanup-some-state`).
+
 ## Distributed Taskfiles
 
 For the overall repository, there are plenty of tasks in various complexity. In

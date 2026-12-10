@@ -74,3 +74,4 @@ Dockerfile
 Taskfile(s?)
 subtree
 namespaced
+namespaces

@@ -37,56 +37,6 @@ tasks:
     dir: "{{ .TASKFILE_DIR }}"
     cmd: oxlint --no-error-on-unmatched-pattern {{ .FILTERED_FILES | default "." }}
 
-  check:vulnerabilities-in-image:
-    desc: Scan a given OCI container image for vulnerabilities - produces reports
-    deps: [setup:development-environment]
-    requires:
-      vars:
-        - IMAGE_REFERENCE
-        - COMPONENT_NAME # Used for reporting (e.g., injected into thel SARIF automation details).
-    vars:
-      SCANNERS: "vuln"
-      REPORT_FOLDER: "{{ .REPORT_OUTPUT_DIRECTORY }}/vulnerability-scans"
-      JSON_REPORT_FILE: "{{ .REPORT_FOLDER }}/{{ .COMPONENT_NAME }}.json"
-      SARIF_REPORT_FILE: "{{ .REPORT_FOLDER }}/{{ .COMPONENT_NAME }}.sarif"
-      AUTOMATION_DETAILS_ID: "{{ .COMPONENT_NAME }}/"
-    env:
-      TRIVY_CACHE_DIR: "{{ .TRIVY_CACHE_DIR }}"
-    cmds:
-      - mkdir --parents '{{ .REPORT_FOLDER }}'
-      - |
-        trivy image \
-          --quiet \
-          --scanners='{{ .SCANNERS }}' \
-          --format=json \
-          --output='{{ .JSON_REPORT_FILE }}' \
-          --image-src='{{ .OCI_IMAGE_BUILD_TOOL }}' \
-          '{{ .IMAGE_REFERENCE }}'
-      - |
-        trivy convert \
-          --format=sarif \
-          --severity=CRITICAL,HIGH \
-          --output='{{ .SARIF_REPORT_FILE }}' \
-         '{{ .JSON_REPORT_FILE }}'
-      - |
-        REPORT=$(cat '{{ .SARIF_REPORT_FILE }}')
-
-        jq '.runs[0].automationDetails.id = "{{ .AUTOMATION_DETAILS_ID }}"' \
-          > '{{ .SARIF_REPORT_FILE }}' <<< "$REPORT"
-
-        # Double check, because otherwise reports overwrite each other silently (jq has no in-file replacement).
-        jq --exit-status \
-          'if .runs[0].automationDetails.id != "{{ .AUTOMATION_DETAILS_ID }}" then error("failed to inject component name into SARIF report") end' \
-          '{{ .SARIF_REPORT_FILE }}' > /dev/null
-      - defer: '{{ if .EXIT_CODE }} echo "Vulnerability report saved at: {{ .SARIF_REPORT_FILE }}" {{end}}'
-      - |
-        trivy convert \
-          --scanners='{{ .SCANNERS }}' \
-          --severity=CRITICAL,HIGH \
-          --format=table --table-mode=detailed \
-          --exit-code=1 \
-          '{{ .JSON_REPORT_FILE }}'
-
   packages:fix:
     internal: true
     deps:
@@ -104,109 +54,338 @@ tasks:
 
   packages:build:
     internal: true
+    preconditions:
+      - sh: 'test -z "$CI" || test -z "$(git status --porcelain)"'
+        msg: The Git worktree is not allowed to be dirty when building within a continuous integration environment.
     cmds:
-      - for:
-          var: COMPONENTS
+      - for: { var: COMPONENTS }
         task: build:component
         vars:
-          PACKAGE_FOLDER_NAME: "{{ .ITEM.PACKAGE_FOLDER_NAME }}"
-          IMAGE_REFERENCE: "{{ .ITEM.IMAGE_REFERENCE }}"
-          BUILD_IMAGE_OPTIONS: { ref: .BUILD_IMAGE_OPTIONS | default (dict) }
+          COMPONENT_NAME: "{{ .KEY }}"
+          PACKAGE_DIRECTORY_NAME: "{{ .ITEM.packageDirectoryName }}"
+          TARGET_IMAGE_TAG: "{{ .GIT_COMMIT_HASH }}"
+          PLATFORMS: [linux/amd64, linux/arm64]
+      - for: { var: COMPONENTS }
+        task: scan-images-in-index-for-vulnerabilities
+        vars:
+          COMPONENT_NAME: "{{ .KEY }}"
+          IMAGE_TAG: "{{ .GIT_COMMIT_HASH }}"
 
   build:component:
+    desc: build a single deployable component as container image based on an application package
+    summary: |
+      A component is a deployable unit, some runnable workload in form of a
+      container image, built from an application package in this workspace.
+
+      The output container images are built from a Node.js base image plus an
+      application layer containing the deployment output, including all
+      runtime dependencies. Applications are started based on the `main`
+      entrypoint script defined in the matching `package.json`.
+
+      Builds always result in a multi-platform image with an OCI image index
+      manifest. By default, only the platform of the local machine running the
+      task is built. This makes local test deployments particularly
+      straightforward. To publish artifacts for remote deployments, pass a list
+      of target `PLATFORMS` to support.
+
+      Built components are cached automatically based on the
+      `TARGET_IMAGE_TAG` and will not be overwritten by default. For
+      interactive development locally, especially on a "dirty" worktree, use the
+      `--force` flag to rebuild the image.
+
+    # The image build workflow is shaped by the following constraints:
+    #  - Not Docker exclusive workflow due to licensing limitations, ruling out
+    #    Docker Buildx Bake based solutions.
+    #  - Focus on toolchain in the shared reproducible development environment.
+    #  - Single, robust, future proof - shared recipe for all Node.js
+    #    applications with or without platform specific dependencies.
+    #  - Reproducible builds with content addressable artifacts
+    #
+    # Possible future improvements:
+    #  - Parallelization of builds on multiple levels to improve performance.
+    #  - Shared base image cache for all components.
+    #  - Split node_modules into own image layer and keep application layer
+    #    itself platform independent. Under the assumptions that dependencies
+    #    change more rarely than application, this requires pushing less data
+    #    during publication and when pulling for deployment.
+
+    requires:
+      vars:
+        - COMPONENT_NAME # Used to name output artifacts and as identifier in reports.
+        - PACKAGE_DIRECTORY_NAME # In the workspace root where the application is implemented.
+        - TARGET_IMAGE_TAG # Tag of the output container image index that will be built.
+    deps: [setup:development-environment]
+    vars:
+      PLATFORM_OF_LOCAL_MACHINE: '{{ printf "linux/%s" ARCH }}' # Linux as OS also works for MacOS.
+      PLATFORMS:
+        ref: "default (list .PLATFORM_OF_LOCAL_MACHINE) .PLATFORMS"
+      IMAGE_LAYOUT_DIRECTORY: "{{ .OCI_IMAGE_LAYOUTS_BASE_DIRECTORY }}/{{ .COMPONENT_NAME }}"
+      APPLICATION_LAYERS_AS_JSON: # Intermediate representation for mapping logic.
+        sh: |
+          jq --compact-output --null-input \
+            --argjson platforms '{{ .PLATFORMS | toJson }}' \
+            --arg tarDirectory '{{ .ARTIFACT_DIRECTORY }}/application-layers/{{ .COMPONENT_NAME }}' \
+            '$platforms | map({ platform: ., tar: "\($tarDirectory)/\(gsub("/"; "-")).tar" })'
+      APPLICATION_LAYERS: { ref: "fromJson .APPLICATION_LAYERS_AS_JSON" }
+      TARGET_IMAGE: "{{ .IMAGE_LAYOUT_DIRECTORY }}:{{ .TARGET_IMAGE_TAG }}"
+    status:
+      - regctl manifest head 'ocidir://{{ .TARGET_IMAGE }}'
+    cmds:
+      - for: { var: APPLICATION_LAYERS }
+        task: package-application-layer
+        vars:
+          PACKAGE_DIRECTORY_NAME: { ref: .PACKAGE_DIRECTORY_NAME }
+          PLATFORM: "{{ .ITEM.platform }}"
+          LIBC_FAMILY: glibc # Fixed, because base image is rooted in Debian.
+          OUTPUT_TARBALL: "{{ .ITEM.tar }}"
+      - task: build-image
+        vars:
+          IMAGE_LAYOUT_DIRECTORY: { ref: .IMAGE_LAYOUT_DIRECTORY }
+          APPLICATION_LAYERS: { ref: .APPLICATION_LAYERS }
+          TARGET_IMAGE_TAG: { ref: .TARGET_IMAGE_TAG }
+      - echo "Container image for '{{ .COMPONENT_NAME }}' available at '{{ .TARGET_IMAGE }}'"
+
+  package-application-layer:
+    desc: package the deployment output of an application as tarball to be used as container image layer
+    summary: |
+      Applications are built per single `PLATFORM` only. Supporting multiple
+      platforms requires running this task once per platform. This allows to build
+      platform specific, slim container images.
+
+      Given the application package has not changed, output tarballs are
+      deterministic in their content. As a result, building container images with
+      an application layer becomes highly efficient and reproducible.
+
+      Pnpm does not support any kind of caching or incremental deployments. To
+      avoid any issues by custom caching, application layers get created from
+      scratch every time.
     internal: true
     requires:
       vars:
-        - PACKAGE_FOLDER_NAME
-        - IMAGE_REFERENCE
-    cmds:
-      - task: build:image
-        vars:
-          PACKAGE_FOLDER_NAME: "{{ .PACKAGE_FOLDER_NAME }}"
-          IMAGE_REFERENCE: "{{ .IMAGE_REFERENCE }}"
-      - task: check:vulnerabilities-in-image
-        vars:
-          IMAGE_REFERENCE: "{{ .IMAGE_REFERENCE }}"
-          COMPONENT_NAME: "{{ .PACKAGE_FOLDER_NAME }}"
-
-  build:image:
-    desc: Package a given package of the workspace a Node.js application in an OCI image
-    summary: >-
-      Given the name of a package folder (PACKAGE_FOLDER_NAME), it uses pnpm to
-      "deploy" the application with all dependencies and copies it to an OCI base
-      image with Node.js. A container instance automatically starts the
-      application based on it's `main` entrypoint definition in the
-      `package.json` file.
-
-      **Usage:**
-      Run the task with at least the `PACKAGE_FOLDER_NAME` and `IMAGE_REFERENCE`
-      variables to specify what to build and the target output. For
-      compatibility, the target platform of the build can be controlled via
-      variables (TARGET_OS, TARGET_ARCHITECTURE) in OCI format.
-
-    deps:
-      - setup:development-environment
-      - setup:runtime-dependencies
-
-    requires:
-      vars:
-        - PACKAGE_FOLDER_NAME # As in the workspace root directory (`packages/`).
-        - IMAGE_REFERENCE # e.g. `image-registry.io/some-namespace/some-repository:some-tag`
-
+        - PACKAGE_DIRECTORY_NAME # In the workspace root where the application is implemented.
+        - PLATFORM # e.g. linux/amd64
+        - LIBC_FAMILY # Depends on the base image the layer will be added to.
+        - OUTPUT_TARBALL
+    deps: [setup:runtime-dependencies]
     vars:
-      # Optional Inputs
-      TARGET_OS: '{{ .TARGET_OS | default "linux" }}' # e.g. "linux" (also for MacOS)
-      TARGET_ARCHITECTURE: '{{ .TARGET_ARCHITECTURE | default (splitList "/" (printf "linux/%s" ARCH) | last) }}' # e.g. "amd64"
-
-      # Fixed "Inputs" (for now)
-      TARGET_LIBC_FAMILY: glibc # OCI image is Debian based.
-
-      # Computed Values
-      BUILD_UNIQUE_IDENTIFIER: "{{ uuid }}" # Avoid any possible conflicts with concurrent builds.
-      PNPM_CPU_ARGUMENT: '{{ if eq .TARGET_ARCHITECTURE "amd64" }}x64{{ else }}{{ .TARGET_ARCHITECTURE  }}{{end}}' # am64 ~> x64
-      PNPM_DEPLOY_OUTPUT_DIRECTORY: "{{ .PACKAGE_FOLDER_NAME }}/.pnpm-deploy/{{ .BUILD_UNIQUE_IDENTIFIER }}" # Relative path to final image build context.
-
+      PNPM_OS_ARGUMENT: '{{ splitList "/" .PLATFORM | first }}' # e.g., ~> linux
+      ARCHITECTURE: '{{ splitList "/" .PLATFORM | last }}' # e.g., ~> amd64
+      PNPM_CPU_ARGUMENT: '{{ if eq .ARCHITECTURE "amd64" }}x64{{ else }}{{ .ARCHITECTURE  }}{{end}}' # e.g., amd64 ~> x64
+      PNPM_DEPLOY_OUTPUT_DIRECTORY: "{{ .ARTIFACT_DIRECTORY }}/pnpm-deploy/{{ .PACKAGE_DIRECTORY_NAME }}"
     preconditions:
-      - sh: '[[ -d "{{ .TASKFILE_DIR }}/{{ .PACKAGE_FOLDER_NAME }}" ]]'
-        msg: 'No package found workspace in folder named "{{ .PACKAGE_FOLDER_NAME }}"'
-
-      - sh: '[[ -n "{{ .OCI_IMAGE_BUILD_TOOL }}" ]]'
-        msg: |
-          No OCI image build tool found
-          Only Docker compatible tools are suppported (e.g., podman). Install one, or set the OCI_IMAGE_BUILD_TOOL environment variable.
-
-    dir: "{{ .TASKFILE_DIR }}"
+      - sh: '[[ -d "{{ .TASKFILE_DIR }}/{{ .PACKAGE_DIRECTORY_NAME }}" ]]'
+        msg: 'No package directory found in workspace with name "{{ .PACKAGE_DIRECTORY_NAME }}"'
     cmds:
-      - defer: rm --recursive --force "$(dirname '{{ .PNPM_DEPLOY_OUTPUT_DIRECTORY }}')"
-      - rm --recursive --force "$(dirname '{{ .PNPM_DEPLOY_OUTPUT_DIRECTORY }}')"
+      - defer: |
+          rm --force --recursive '{{ .PNPM_DEPLOY_OUTPUT_DIRECTORY }}'
+          rmdir --ignore-fail-on-non-empty $(dirname '{{ .PNPM_DEPLOY_OUTPUT_DIRECTORY }}')
+      - rm --force --recursive '{{ .PNPM_DEPLOY_OUTPUT_DIRECTORY }}'
       - |
         pnpm deploy \
           --dir '{{ .TASKFILE_DIR }}' \
-          --filter='./{{ .PACKAGE_FOLDER_NAME }}' \
+          --filter='./{{ .PACKAGE_DIRECTORY_NAME }}' \
           --prod \
-          --os='{{ .TARGET_OS }}' \
+          --os='{{ .PNPM_OS_ARGUMENT }}' \
           --cpu='{{ .PNPM_CPU_ARGUMENT }}' \
-          --libc='{{ .TARGET_LIBC_FAMILY }}' \
+          --libc='{{ .LIBC_FAMILY }}' \
           '{{ .PNPM_DEPLOY_OUTPUT_DIRECTORY }}'
+      - mkdir --parents $(dirname '{{ .OUTPUT_TARBALL }}')
       - |
-        '{{ .OCI_IMAGE_BUILD_TOOL }}' build \
-          --file='{{ .TASKFILE_DIR }}/Dockerfile' \
-          --platform='{{ .TARGET_OS }}/{{ .TARGET_ARCHITECTURE }}' \
-          --build-arg='PNPM_DEPLOY_OUTPUT_DIRECTORY={{ .PNPM_DEPLOY_OUTPUT_DIRECTORY }}' \
-          --tag='{{ .IMAGE_REFERENCE }}' \
+        tar --create \
+          --file='{{ .OUTPUT_TARBALL }}'\
+          --sort=name \
+          --numeric-owner --owner=0 --group=0 \
+          --transform='s,^\.,{{ .WORKING_DIRECTORY_IN_IMAGE }},' \
+          --exclude='node_modules/.modules.yaml' \
+          --exclude='node_modules/.pnpm-workspace-state-v1.json' \
+          --directory='{{ .PNPM_DEPLOY_OUTPUT_DIRECTORY }}' \
           .
 
+  build-image:
+    desc: build an OCI container image for a Node.js application
+    summary: |
+      Images are built with multi-platform support. Therefore, every given
+      application layer must be associated with the target platform it was
+      packaged for. The result is a new OCI image index, listing the individual
+      platform specific images, within the given OCI image layout directory.
+    internal: true
+    requires:
+      vars:
+        - IMAGE_LAYOUT_DIRECTORY
+        # List of tarballs containing the application's build output and their target platform.
+        # Each entry will be added as layer to the base image, producing a new image for the respective platform.
+        # Example:
+        #   APPLICATION_LAYERS:
+        #     - { platform: linux/amd64, tar: some/path.tar }
+        #     - { platform: linux/arm64, tar: other/path.tar }
+        - APPLICATION_LAYERS
+        - TARGET_IMAGE_TAG
+    vars:
+      REMOTE_BASE_IMAGE_REFERENCE:
+        sh: sed --quiet 's/^FROM \([^ ]*\).*/\1/p' '{{ .TASKFILE_DIR }}/base-image.Dockerfile'
+      LOCAL_BASE_IMAGE_TAG: base
+      PLATFORMS_AS_JSON: # Intermediate representation for mapping logic.
+        sh: jq 'map(.platform)' <<< '{{ .APPLICATION_LAYERS | toJson }}'
+      PLATFORMS: { ref: "fromJson .PLATFORMS_AS_JSON" } # ~> [linux/amd64, linux/arm64]
+    deps:
+      - task: setup:development-environment
+      - task: pull-image
+        vars:
+          IMAGE_LAYOUT_DIRECTORY: { ref: .IMAGE_LAYOUT_DIRECTORY }
+          REMOTE_IMAGE_REFERENCE: { ref: .REMOTE_BASE_IMAGE_REFERENCE }
+          LOCAL_IMAGE_TAG: { ref: .LOCAL_BASE_IMAGE_TAG }
+          PLATFORMS: { ref: .PLATFORMS }
+    cmd: |
+      regctl image mod \
+        'ocidir://{{ .IMAGE_LAYOUT_DIRECTORY }}:{{ .LOCAL_BASE_IMAGE_TAG }}' \
+        --create='{{ .TARGET_IMAGE_TAG }}' \
+        {{ range .APPLICATION_LAYERS }}--layer-add='tar={{ .tar }},platform={{ .platform }}' {{ end }} \
+        --workdir='{{ .WORKING_DIRECTORY_IN_IMAGE}}' \
+        --config-cmd='{{ .WORKING_DIRECTORY_IN_IMAGE }}' \
+        --annotation='org.opencontainers.image.revision={{ .GIT_COMMIT_HASH }}' \
+        --time='set={{ .GIT_COMMIT_TIMESTAMP }},base-ref=ocidir://{{ .IMAGE_LAYOUT_DIRECTORY }}:{{ .LOCAL_BASE_IMAGE_TAG }}'
+
+  pull-image:
+    desc: pull a multi-platform image from a remote container registry and save it locally
+    internal: true
+    deps: [setup:development-environment]
+    requires:
+      vars:
+        - IMAGE_LAYOUT_DIRECTORY # Where to store the image locally.
+        - REMOTE_IMAGE_REFERENCE # Reference of a multi-platform image to pull from a container registry.
+        - LOCAL_IMAGE_TAG # Tag for the image index in the local OCI image layout directory.
+        - PLATFORMS # List of platforms to pull (e.g., `PLATFORMS: [linux/amd64, linux/arm64]`).
+    preconditions:
+      - sh: '[ "{{ regexMatch "@sha256:[a-f0-9]{64}$" .REMOTE_IMAGE_REFERENCE }}" = true ]'
+        msg: "Remote image references must be pinned by digest, got: '{{ .REMOTE_IMAGE_REFERENCE }}'"
+    cmd: |
+      regctl index create \
+        'ocidir://{{ .IMAGE_LAYOUT_DIRECTORY }}:{{ .LOCAL_IMAGE_TAG }}' \
+        --ref='{{ .REMOTE_IMAGE_REFERENCE }}' \
+        {{ range .PLATFORMS }}--platform='{{ . }}' {{ end }}
+
+  scan-images-in-index-for-vulnerabilities:
+    desc: scans all container images in an index for vulnerabilities
+    summary: |
+      The task expects to act on an OCI image index in a local image layout
+      directory. Each listed entry will be scanned for vulnerabilities. Reports
+      are attached as referrers to the images directly, provided as SARIF
+      artifacts for upload, and also evaluated on the console.
+
+      Trivy does not support scanning images listed in an OCI image index
+      manifest. Therefore, Trivy is called manually for each image.
+    internal: true
+    deps: [setup:development-environment]
+    requires:
+      vars:
+        - COMPONENT_NAME # Used to find local OCI image layout and used in reports as SARIF category.
+        - IMAGE_TAG
+    vars:
+      IMAGE_LAYOUT_DIRECTORY: "{{ .OCI_IMAGE_LAYOUTS_BASE_DIRECTORY }}/{{ .COMPONENT_NAME }}"
+      IMAGES_AS_JSON: # Intermediate representation for mapping logic.
+        sh: |
+          regctl manifest get \
+            "ocidir://{{ .IMAGE_LAYOUT_DIRECTORY }}:{{ .IMAGE_TAG }}" \
+            --format=raw-body \
+            | jq '[.manifests[] | { digest, platform: "\(.platform.os)/\(.platform.architecture)" }]'
+      IMAGES: { ref: "fromJson .IMAGES_AS_JSON" } # List of `digest` plus `platform` in index.
+    cmd:
+      for: { var: IMAGES }
+      task: scan-image-for-vulnerabilities
+      vars:
+        LOCAL_IMAGE_REFERENCE: "{{ .IMAGE_LAYOUT_DIRECTORY }}@{{ .ITEM.digest }}"
+        REPORT_CATEGORY_NAME: '{{ .COMPONENT_NAME }}-{{ replace "/" "-" .ITEM.platform }}'
+
+  scan-image-for-vulnerabilities:
+    desc: scan a given OCI container image for vulnerabilities - produces reports
+    summary: |
+      Reports are strongly attached to the image inside the OCI image layout
+      directory as artifact with the image as referred subject. Furthermore, they
+      are provided as SARIF files (e.g. for upload) and are also evaluated on the
+      console in table format.
+
+      On multi-platform images, the individual images are only listed within the
+      image index manifest. Trivy only finds images by digest when they are
+      referenced in the top level OCI index. As workaround, images are exported
+      as archives for Trivy to scan. Archiving is blazing fast and archives
+      exists only temporarily for the duration of the scan.
+    internal: true
+    deps: [setup:development-environment]
+    requires:
+      vars:
+        - LOCAL_IMAGE_REFERENCE
+        - REPORT_CATEGORY_NAME # Used to name reports and as identifier in reports.
+    vars:
+      SCANNERS: "vuln"
+      REPORT_DIRECTORY: "{{ .REPORT_OUTPUT_DIRECTORY }}/vulnerability-scans"
+      IMAGE_ARCHIVE: "{{ .ARTIFACT_DIRECTORY }}/image-archives/{{ .REPORT_CATEGORY_NAME }}.tar"
+      JSON_REPORT_FILE: "{{ .REPORT_DIRECTORY }}/{{ .REPORT_CATEGORY_NAME }}.json"
+      SARIF_REPORT_FILE: "{{ .REPORT_DIRECTORY }}/{{ .REPORT_CATEGORY_NAME }}.sarif"
+    cmds:
+      - defer: |
+          rm --force '{{ .IMAGE_ARCHIVE }}'
+          rmdir --ignore-fail-on-non-empty $(dirname '{{ .IMAGE_ARCHIVE }}')
+      - mkdir --parents $(dirname '{{ .IMAGE_ARCHIVE }}')
+      - regctl image export 'ocidir://{{ .LOCAL_IMAGE_REFERENCE }}' '{{ .IMAGE_ARCHIVE }}'
+      - mkdir --parents '{{ .REPORT_DIRECTORY }}'
+      - |
+        trivy image \
+          --scanners='{{ .SCANNERS }}' \
+          --format=json \
+          --output='{{ .JSON_REPORT_FILE }}' \
+          --input='{{ .IMAGE_ARCHIVE }}'
+      - |
+        trivy convert \
+          --format=sarif \
+          --severity=CRITICAL,HIGH \
+          --output='{{ .SARIF_REPORT_FILE }}' \
+         '{{ .JSON_REPORT_FILE }}'
+      - task: packages:inject-category-into-sarif-report
+        vars:
+          SARIF_REPORT_FILE: { ref: .SARIF_REPORT_FILE }
+          CATEGORY_NAME: { ref: .REPORT_CATEGORY_NAME }
+      - defer: '{{ if .EXIT_CODE }} echo "Vulnerability report saved at: {{ .SARIF_REPORT_FILE }}" {{end}}'
+      - |
+        regctl artifact put \
+          --subject='ocidir://{{ .LOCAL_IMAGE_REFERENCE }}' \
+          --artifact-type='application/vnd.trivy-vulnerability-scan+json' \
+          --file='{{ .JSON_REPORT_FILE }}' \
+          --file-media-type='application/json' \
+          --file-title
+      - |
+        trivy convert \
+          --scanners='{{ .SCANNERS }}' \
+          --severity=CRITICAL,HIGH \
+          --format=table --table-mode=detailed \
+          --exit-code=1 \
+          '{{ .JSON_REPORT_FILE }}'
+
+  packages:inject-category-into-sarif-report: # Avoid naming collision of duplicate task cross Taskfiles.
+    internal: true
+    requires:
+      vars:
+        - SARIF_REPORT_FILE
+        - CATEGORY_NAME
+    cmd: |
+      REPORT=$(cat '{{ .SARIF_REPORT_FILE }}')
+
+      # Mind the trailing slash.
+      jq '.runs[0].automationDetails.id = "{{ .CATEGORY_NAME }}/"' \
+        > '{{ .SARIF_REPORT_FILE }}' <<< "$REPORT"
+
+      # Double check, because otherwise reports overwrite each other silently (jq has no in-file replacement).
+      jq --exit-status \
+        'if .runs[0].automationDetails.id != "{{ .CATEGORY_NAME }}/" then error("failed to inject category into SARIF report") end' \
+        '{{ .SARIF_REPORT_FILE }}' > /dev/null
+
 vars:
-  GIT_COMMIT_HASH:
-    sh: git rev-parse HEAD
   COMPONENTS:
     map:
       test-client:
-        PACKAGE_FOLDER_NAME: test-client
-        IMAGE_REFERENCE: "ghcr.io/digitalservicebund/a2j-basisdienst-erv-versand-test-client:{{ .GIT_COMMIT_HASH }}"
-  OCI_IMAGE_BUILD_TOOL:
-    sh: |
-      if [[ -n "${OCI_IMAGE_BUILD_TOOL}" ]]; then echo "$OCI_IMAGE_BUILD_TOOL"
-      elif command -v docker 2>&1 > /dev/null; then echo "docker"
-      elif command -v podman 2>&1 > /dev/null; then echo "podman"
-      fi
+        packageDirectoryName: test-client
+  GIT_COMMIT_HASH:
+    sh: git rev-parse HEAD
+  GIT_COMMIT_TIMESTAMP:
+    sh: TZ=UTC0 git show --no-patch --format=%cd --date=format-local:%Y-%m-%dT%H:%M:%SZ '{{ .GIT_COMMIT_HASH }}'
+  OCI_IMAGE_LAYOUTS_BASE_DIRECTORY: "{{ .ARTIFACT_DIRECTORY }}/oci-image-layouts"
+  WORKING_DIRECTORY_IN_IMAGE: "/application"

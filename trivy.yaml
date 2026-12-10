@@ -1,4 +1,7 @@
 # $schema: https://raw.githubusercontent.com/aquasecurity/trivy/main/schema/trivy-config.json
+scan:
+  skip-dirs:
+    - .artifacts/
 quiet: true
 cache:
   dir: .task/cache/trivy/
