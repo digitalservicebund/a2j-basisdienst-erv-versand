@@ -30,7 +30,7 @@ tasks:
       FILTERED_FILES: '{{ regexFindAll "(?m)^\\.github/.*$" .FILES -1 | join " " }}'
     if: "{{ empty .FILES | or (not (empty .FILTERED_FILES)) }}"
     dir: "{{ .TASKFILE_DIR }}"
-    cmd: zizmor --persona=pedantic --quiet --cache-dir ./.task/zizmor {{ .FILTERED_FILES | default "./" }}
+    cmd: zizmor --persona=pedantic --quiet --cache-dir '{{ .ROOT_DIR }}/.task/zizmor' {{ .FILTERED_FILES | default "./" }}
 
   github:fix:
     internal: true
