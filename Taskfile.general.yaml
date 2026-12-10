@@ -135,7 +135,7 @@ tasks:
       REPORT_FOLDER: "{{ .REPORT_OUTPUT_DIRECTORY }}/vulnerability-scans"
       JSON_REPORT_FILE: "{{ .REPORT_FOLDER }}/filesystem.json"
       SARIF_REPORT_FILE: "{{ .REPORT_FOLDER }}/filesystem.sarif"
-      AUTOMATION_DETAILS_ID: "{{ .COMPONENT_NAME }}/"
+      AUTOMATION_DETAILS_ID: "filesystem/"
     env:
       TRIVY_CACHE_DIR: "{{ .TRIVY_CACHE_DIR }}"
     cmds:
