@@ -203,7 +203,7 @@ vars:
     map:
       test-client:
         PACKAGE_FOLDER_NAME: test-client
-        IMAGE_REFERENCE: "gcr.io/digitalservicebund/a2j-basisdienst-erv-versand-test-client:{{ .GIT_COMMIT_HASH }}"
+        IMAGE_REFERENCE: "ghcr.io/digitalservicebund/a2j-basisdienst-erv-versand-test-client:{{ .GIT_COMMIT_HASH }}"
   OCI_IMAGE_BUILD_TOOL:
     sh: |
       if [[ -n "${OCI_IMAGE_BUILD_TOOL}" ]]; then echo "$OCI_IMAGE_BUILD_TOOL"
