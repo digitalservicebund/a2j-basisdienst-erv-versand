@@ -76,8 +76,8 @@ tasks:
       - sh: test -z '{{ .CLI_ARGS }}'
         msg: "no list of files must be provided as command-line argument"
     deps:
-      - general:check:link-validity
-      - general:check:vulnerabilities-in-filesystem
+      - check:link-validity
+      - check:vulnerabilities-in-filesystem
 
 vars:
   # For tools that are not capable to properly discover files, respecting
