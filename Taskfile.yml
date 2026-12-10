@@ -72,4 +72,4 @@ tasks:
         msg: "no list of files must be provided as command-line argument"
     deps:
       - general:check:link-validity
-      - general:check:vulnerability
+      - general:check:vulnerabilities-in-filesystem

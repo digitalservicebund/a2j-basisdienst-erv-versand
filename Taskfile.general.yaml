@@ -73,7 +73,7 @@ tasks:
       - check:spell-and-style
       - check:link-validity
       - check:license
-      - check:vulnerability
+      - check:vulnerabilities-in-filesystem
       - check:file-and-directory-names
       - check:consistent-versions
 
@@ -123,17 +123,55 @@ tasks:
     desc: audit licenses for npm packages using Trivy
     deps: [setup:development-environment]
     env:
-      TRIVY_CACHE_DIR: ./.task/cache/trivy
+      TRIVY_CACHE_DIR: "{{ .TRIVY_CACHE_DIR }}"
     dir: "{{ .ROOT_DIR }}"
     cmd: trivy fs --scanners license --exit-code 1 --include-dev-deps --severity HIGH,CRITICAL --quiet --table-mode detailed ./
 
-  check:vulnerability:
+  check:vulnerabilities-in-filesystem:
     desc: scan the codebase for vulnerabilities using Trivy
     deps: [setup:development-environment]
+    vars:
+      SCANNERS: "vuln,secret"
+      REPORT_FOLDER: "{{ .REPORT_OUTPUT_DIRECTORY }}/vulnerability-scans"
+      JSON_REPORT_FILE: "{{ .REPORT_FOLDER }}/filesystem.json"
+      SARIF_REPORT_FILE: "{{ .REPORT_FOLDER }}/filesystem.sarif"
+      AUTOMATION_DETAILS_ID: "{{ .COMPONENT_NAME }}/"
     env:
-      TRIVY_CACHE_DIR: ./.task/cache/trivy
-    dir: "{{ .ROOT_DIR }}"
-    cmd: trivy fs --scanners vuln --exit-code 1 --include-dev-deps --severity HIGH,CRITICAL --quiet --table-mode detailed ./
+      TRIVY_CACHE_DIR: "{{ .TRIVY_CACHE_DIR }}"
+    cmds:
+      - mkdir --parents '{{ .REPORT_FOLDER }}'
+      - |
+        trivy filesystem \
+          --quiet \
+          --scanners='{{ .SCANNERS }}' \
+          --include-dev-deps \
+          --format=json \
+          --output='{{ .JSON_REPORT_FILE }}' \
+          '{{ .ROOT_DIR }}'
+      - |
+        trivy convert \
+          --format=sarif \
+          --severity=CRITICAL,HIGH \
+          --output='{{ .SARIF_REPORT_FILE }}' \
+         '{{ .JSON_REPORT_FILE }}'
+      - |
+        REPORT=$(cat '{{ .SARIF_REPORT_FILE }}')
+
+        jq '.runs[0].automationDetails.id = "{{ .AUTOMATION_DETAILS_ID }}"' \
+          > '{{ .SARIF_REPORT_FILE }}' <<< "$REPORT"
+
+        # Double check, because otherwise reports overwrite each other silently (jq has no in-file replacement).
+        jq --exit-status \
+          'if .runs[0].automationDetails.id != "{{ .AUTOMATION_DETAILS_ID }}" then error("failed to inject component name into SARIF report") end' \
+          '{{ .SARIF_REPORT_FILE }}' > /dev/null
+      - defer: '{{ if .EXIT_CODE }} echo "Vulnerability report saved at: {{ .SARIF_REPORT_FILE }}" {{end}}'
+      - |
+        trivy convert \
+          --scanners='{{ .SCANNERS }}' \
+          --severity=CRITICAL,HIGH \
+          --format=table --table-mode=detailed \
+          --exit-code=1 \
+          '{{ .JSON_REPORT_FILE }}'
 
   check:file-and-directory-names:
     desc: ensure all file and directory names follow the naming scheme (supports list of files as argument)
@@ -222,5 +260,11 @@ vars:
       | grep --fixed-strings --line-regexp --invert-match --file=<(git ls-files --deleted)
       | tr '\n' ' '
 
-  ROOT_DIR:
-    sh: git rev-parse --show-toplevel
+  TRIVY_CACHE_DIR: "{{ .ROOT_DIR }}/.task/cache/trivy"
+
+  REPORT_OUTPUT_DIRECTORY:
+    sh: |
+      DIRECTORY="{{ .ROOT_DIR }}/.reports"
+      rm --recursive --force $DIRECTORY > /dev/null
+      mkdir --parent $DIRECTORY > /dev/null
+      echo $DIRECTORY
