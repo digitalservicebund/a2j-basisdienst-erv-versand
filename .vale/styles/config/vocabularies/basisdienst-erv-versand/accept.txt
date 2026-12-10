@@ -48,3 +48,4 @@ Verwaltungspostfach
 Empfangssystem
 beBPo
 corruption
+Proselint
