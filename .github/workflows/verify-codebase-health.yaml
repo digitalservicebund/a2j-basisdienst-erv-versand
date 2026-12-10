@@ -15,6 +15,11 @@ jobs:
   verify-codebase-health:
     name: Verify Codebase Health
     runs-on: ubuntu-latest
+    defaults:
+      run:
+        shell: bash
+    permissions:
+      security-events: write # Upload reports from vulnerability scans
     steps:
       - name: checkout codebase
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -49,7 +54,12 @@ jobs:
 
       - run: devbox run task --verbose verify:codebase-health
 
-      - name: Send failure to Slack
+      - name: upload reports from vulnerability scans
+        uses: github/codeql-action/upload-sarif@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6
+        with:
+          sarif_file: ./reports/vulnerabilitity-scans/
+
+      - name: send failure to Slack
         uses: digitalservicebund/notify-on-failure-gha@b8fdda76a38fa8e94cf623ebdd03e4570bc4ceb0 # v1.9.0
         if: ${{ failure() }}
         with:
