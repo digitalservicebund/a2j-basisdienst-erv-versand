@@ -4,6 +4,7 @@ engineStrict: true
 pmOnFail: error
 trustPolicy: no-downgrade
 autoDedupe: true
+storeDir: ./node_modules/.pnpm-store/
 catalogMode: strict
 catalogPrune: true
 catalog:
