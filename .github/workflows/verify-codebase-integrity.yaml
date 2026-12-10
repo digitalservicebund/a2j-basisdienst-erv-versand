@@ -71,7 +71,7 @@ jobs:
       - name: upload reports from vulnerability scans
         uses: github/codeql-action/upload-sarif@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6
         with:
-          sarif_file: ./reports/vulnerabilitity-scans/
+          sarif_file: ./.reports/vulnerabilitity-scans/
 
       - name: send failure to Slack
         uses: digitalservicebund/notify-on-failure-gha@b8fdda76a38fa8e94cf623ebdd03e4570bc4ceb0 # v1.9.0
