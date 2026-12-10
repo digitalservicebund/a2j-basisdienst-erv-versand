@@ -45,3 +45,10 @@ alongside production runtime dependencies.
 If a flagged license or vulnerability is evaluated and determined to be an
 acceptable exception, it can be documented in a `.trivyignore` file. This file
 should be placed in the root of the repository.
+
+## Uploading Reports from Vulnerability Scans
+
+Tasks that run Trivy to scan for vulnerabilities produce report files. Reports
+are uploaded to the GitHub security tab. Because this is strongly related to
+GitHub, we do this inside our workflows by GitHub Actions. We refrain from doing
+so in a Taskfile, because it would not be agnostic "enough".
