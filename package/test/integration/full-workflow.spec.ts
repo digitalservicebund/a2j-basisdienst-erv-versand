@@ -5,7 +5,8 @@ import { consumeMessages, type SendExampleEgvpMessage } from "~/index";
 
 describe("example EGVP messages", () => {
   it("uses the versioned request and success reply types", async () => {
-    const { channel, userId, clientReplyQueue, otherReplyQueue } = await setupWorkflow();
+    const { channel, userId, clientReplyQueue, otherReplyQueue } =
+      await setupWorkflow();
     const correlationId = globalThis.crypto.randomUUID();
     const request: SendExampleEgvpMessage = { receiver: receiverSafeId };
     const reply = await publishRequestAndWaitForReply(
@@ -33,7 +34,8 @@ describe("example EGVP messages", () => {
 
 describe("regular EGVP messages", () => {
   it("uses the versioned success reply type for versioned requests", async () => {
-    const { channel, userId, clientReplyQueue, otherReplyQueue } = await setupWorkflow();
+    const { channel, userId, clientReplyQueue, otherReplyQueue } =
+      await setupWorkflow();
     const correlationId = globalThis.crypto.randomUUID();
     const reply = await publishRequestAndWaitForReply(
       channel,
@@ -151,25 +153,17 @@ async function setupWorkflow() {
     "password",
   );
 
-  await consumeMessages(
-    vibilia,
-    channel,
-    {
-      requestsExchange: "requests",
-      requestsQueue: "requests",
-      repliesExchange: "replies",
-    },
-  );
+  await consumeMessages(vibilia, channel, {
+    requestsExchange: "requests",
+    requestsQueue: "requests",
+    repliesExchange: "replies",
+  });
 
   await channel.assertExchange("replies", "direct");
   await channel.assertQueue(clientReplyQueue, { autoDelete: true });
   await channel.assertQueue(otherReplyQueue, { autoDelete: true });
   await channel.bindQueue(clientReplyQueue, "replies", `replies.${userId}`);
-  await channel.bindQueue(
-    otherReplyQueue,
-    "replies",
-    `replies.${otherUserId}`,
-  );
+  await channel.bindQueue(otherReplyQueue, "replies", `replies.${otherUserId}`);
 
   return { channel, userId, clientReplyQueue, otherReplyQueue };
 }
