@@ -49,3 +49,7 @@ Empfangssystem
 beBPo
 corruption
 Proselint
+(?:NPM|npm)
+pnpm
+Postfach
+tsdown
