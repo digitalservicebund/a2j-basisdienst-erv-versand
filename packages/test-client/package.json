@@ -17,6 +17,7 @@
     "./vitest.config.ts"
   ],
   "dependencies": {
+    "amqplib": "catalog:",
     "vitest": "catalog:"
   },
   "devDependencies": {
