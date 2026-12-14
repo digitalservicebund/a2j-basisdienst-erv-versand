@@ -60,7 +60,7 @@ tasks:
           --scanners='{{ .SCANNERS }}' \
           --format=json \
           --output='{{ .JSON_REPORT_FILE }}' \
-          --image-src='{{ .OCI_IMAGE_BUILD_TOOL }} \
+          --image-src='{{ .OCI_IMAGE_BUILD_TOOL }}' \
           '{{ .IMAGE_REFERENCE }}'
       - |
         trivy convert \
