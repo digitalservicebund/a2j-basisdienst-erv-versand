@@ -14,3 +14,5 @@ ignore:
   - SECURITY.md
   # Miscellaneous:
   - "**/Taskfile.yml" # Expected file name by Task tool.
+  - "**/Nachrichtentext.pdf"
+  - "**/xjustiz_nachricht.xml"
