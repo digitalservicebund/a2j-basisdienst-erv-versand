@@ -159,6 +159,44 @@
         }
       }
     },
+    "cosign@3.1.6": {
+      "last_modified": "2026-12-11T21:24:11Z",
+      "resolved": "github:NixOS/nixpkgs/5845f98838c97f955775009bea141c8e442b692c#cosign",
+      "source": "devbox-search",
+      "version": "3.1.6",
+      "systems": {
+        "aarch64-darwin": {
+          "outputs": [
+            {
+              "name": "out",
+              "path": "/nix/store/pdvx9q00sdf4g7saxxakwjwnvd2zixx9-cosign-3.1.6",
+              "default": true
+            }
+          ],
+          "store_path": "/nix/store/pdvx9q00sdf4g7saxxakwjwnvd2zixx9-cosign-3.1.6"
+        },
+        "aarch64-linux": {
+          "outputs": [
+            {
+              "name": "out",
+              "path": "/nix/store/af0iyqsxpaxkax3d7abm1j18n42aqnzq-cosign-3.1.6",
+              "default": true
+            }
+          ],
+          "store_path": "/nix/store/af0iyqsxpaxkax3d7abm1j18n42aqnzq-cosign-3.1.6"
+        },
+        "x86_64-linux": {
+          "outputs": [
+            {
+              "name": "out",
+              "path": "/nix/store/zhblcgqd3xpqygzad47wkjamhlysmkmh-cosign-3.1.6",
+              "default": true
+            }
+          ],
+          "store_path": "/nix/store/zhblcgqd3xpqygzad47wkjamhlysmkmh-cosign-3.1.6"
+        }
+      }
+    },
     "git@2.53.0": {
       "last_modified": "2026-05-15T18:21:44Z",
       "resolved": "github:NixOS/nixpkgs/d233902339c02a9c334e7e593de68855ad26c4cb#git",

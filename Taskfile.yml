@@ -3,6 +3,7 @@
 version: 3.0
 output: prefixed
 silent: true
+set: [pipefail]
 
 includes:
   general:

@@ -145,6 +145,105 @@ tasks:
           TARGET_IMAGE_TAG: { ref: .TARGET_IMAGE_TAG }
       - echo "Container image for '{{ .COMPONENT_NAME }}' available at '{{ .TARGET_IMAGE }}'"
 
+  packages:publish:
+    internal: true
+    prompt: Are you sure you want to publish all deployable components?
+    preconditions:
+      - sh: |
+          timeout 30s \
+            cosign sign-blob --yes \
+            --bundle=/dev/null <(echo test-blob) </dev/null > /dev/null 2>&1
+        msg: Cosign could not detect any OIDC identity token for signing and attestation.
+    cmds:
+      - for: { var: COMPONENTS }
+        task: publish:component
+        vars:
+          COMPONENT_NAME: "{{ .KEY }}"
+          REPOSITORY_IN_CONTAINER_REGISTRY: "{{ .ITEM.repositoryInContainerRegistry }}"
+
+  publish:component:
+    desc: copy images of a component to a container registry, sign it, and upload vulnerability attestations
+    summary: |
+      The component must have been built and successfully verified beforehand.
+      Vulnerability reports must already exist as referring OCI artifacts for
+      secure, comprehensible coupling with the build phase.
+
+      Copying images requires to be authenticated and authorized for the
+      respective repository in the container registry. It is expected that the
+      environment provides the credentials so that the regclient can detect them
+      (e.g., Docker configuration) or explicitly via `regctl registry login`.
+
+      Signing and attestations requires some OIDC identity token for key-less
+      signing. It is expected that the environment provides the token so that
+      Cosign can detect it automatically (e.g., workload identity in continuous
+      integration pipelines) or explicitly via the `SIGSTORE_ID_TOKEN`
+      environment variable.
+
+    internal: true
+    deps: [setup:development-environment]
+    requires:
+      vars:
+        - COMPONENT_NAME
+        - REPOSITORY_IN_CONTAINER_REGISTRY
+    vars:
+      IMAGE_TAG: { ref: .GIT_COMMIT_HASH }
+      IMAGE_LAYOUT_DIRECTORY: "{{ .OCI_IMAGE_LAYOUTS_BASE_DIRECTORY }}/{{ .COMPONENT_NAME }}"
+      IMAGE_DIGEST:
+        sh: |
+          regctl image digest \
+            'ocidir://{{ .IMAGE_LAYOUT_DIRECTORY }}:{{ .IMAGE_TAG }}' 2> /dev/null \
+            || echo 'unknown'
+      LOCAL_IMAGE_REFERENCE: "{{ .IMAGE_LAYOUT_DIRECTORY }}@{{ .IMAGE_DIGEST }}"
+      REMOTE_IMAGE_REFERENCE: "{{ .REPOSITORY_IN_CONTAINER_REGISTRY }}:{{ .IMAGE_TAG }}"
+      IMAGES_WITH_VULNERABILITY_REPORT_AS_JSON: # Intermediate representation for mapping logic
+        sh: |
+          regctl artifact tree 'ocidir://{{ .LOCAL_IMAGE_REFERENCE }}' \
+            --filter-artifact-type='{{ .VULNERABILITY_REPORT_ARTIFACT_TYPE }}' \
+            --format='{{ "{{ json . }}" }}' 2> /dev/null \
+            | jq --slurp '[.[].child[] | {
+                image: .reference.Digest,
+                vulnerabilityReport: (((.referrer // []) | select(length == 1) | .[0].reference.Digest) // null)
+              }]' \
+            || true
+      IMAGES_WITH_VULNERABILITY_REPORT: # e.g. [{ image: "sha256:64cb...", vulnerabilityReport: "sha256:ebd7..." }, ...]
+        ref: "fromJson .IMAGES_WITH_VULNERABILITY_REPORT_AS_JSON"
+    preconditions:
+      - sh: regctl manifest head 'ocidir://{{ .LOCAL_IMAGE_REFERENCE }}' > /dev/null 2>&1
+        msg: >-
+          Could not find container image for '{{ .COMPONENT_NAME }}' with tag
+          '{{ .IMAGE_TAG }}'. Make sure all components are built and verified
+          before publication.
+      - sh: jq --exit-status 'length > 0 and all(.vulnerabilityReport != null)' <<< '{{ .IMAGES_WITH_VULNERABILITY_REPORT_AS_JSON }}' > /dev/null
+        msg: >-
+          Missing or more than one vulnerability report for some images for
+          '{{ .COMPONENT_NAME }}' with tag '{{ .IMAGE_TAG }}'. Make sure all
+          components are properly built and verified before publication.
+      # Enable once the repository exists after first publication:
+      # - sh: regctl tag ls '{{ .REPOSITORY_IN_CONTAINER_REGISTRY }}' > /dev/null 2>&1
+      #   msg: Missing authentication for repository in container registry ('{{ .REPOSITORY_IN_CONTAINER_REGISTRY }}').
+      - sh: |
+          timeout 30s \
+            cosign sign-blob --yes \
+            --bundle=/dev/null <(echo test-blob) </dev/null > /dev/null 2>&1
+        msg: Cosign could not detect any OIDC identity token for signing and attestation.
+    cmds:
+      - exit 1
+      - |
+        regctl image copy \
+          --verbosity=info \
+          'ocidir://{{ .LOCAL_IMAGE_REFERENCE }}' \
+          '{{ .REMOTE_IMAGE_REFERENCE }}'
+      - |
+        cosign sign --recursive \
+          '{{ .REPOSITORY_IN_CONTAINER_REGISTRY }}@{{ .IMAGE_DIGEST }}'
+      - for: { var: IMAGES_WITH_VULNERABILITY_REPORT }
+        cmd: |
+          regctl artifact get \
+            'ocidir://{{ .IMAGE_LAYOUT_DIRECTORY }}@{{ .ITEM.vulnerabilityReport }}' \
+              | trivy convert --format=cosign-vuln /dev/stdin \
+              | cosign attest --yes --type=vuln --predicate=- \
+                '{{ .REPOSITORY_IN_CONTAINER_REGISTRY }}@{{ .ITEM.image }}'
+
   package-application-layer:
     desc: package the deployment output of an application as tarball to be used as container image layer
     summary: |
@@ -348,7 +447,7 @@ tasks:
       - |
         regctl artifact put \
           --subject='ocidir://{{ .LOCAL_IMAGE_REFERENCE }}' \
-          --artifact-type='application/vnd.trivy-vulnerability-scan+json' \
+          --artifact-type='{{ .VULNERABILITY_REPORT_ARTIFACT_TYPE }}' \
           --file='{{ .JSON_REPORT_FILE }}' \
           --file-media-type='application/json' \
           --file-title
@@ -383,9 +482,11 @@ vars:
     map:
       test-client:
         packageDirectoryName: test-client
+        repositoryInContainerRegistry: ghcr.io/digitalservicebund/a2j-basisdienst-erv-versand-test-client
   GIT_COMMIT_HASH:
     sh: git rev-parse HEAD
   GIT_COMMIT_TIMESTAMP:
     sh: TZ=UTC0 git show --no-patch --format=%cd --date=format-local:%Y-%m-%dT%H:%M:%SZ '{{ .GIT_COMMIT_HASH }}'
   OCI_IMAGE_LAYOUTS_BASE_DIRECTORY: "{{ .ARTIFACT_DIRECTORY }}/oci-image-layouts"
   WORKING_DIRECTORY_IN_IMAGE: "/application"
+  VULNERABILITY_REPORT_ARTIFACT_TYPE: application/vnd.trivy-vulnerability-report+json
