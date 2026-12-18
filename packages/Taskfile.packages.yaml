@@ -209,6 +209,8 @@ tasks:
             || true
       IMAGES_WITH_VULNERABILITY_REPORT: # e.g. [{ image: "sha256:64cb...", vulnerabilityReport: "sha256:ebd7..." }, ...]
         ref: "fromJson .IMAGES_WITH_VULNERABILITY_REPORT_AS_JSON"
+    env:
+      COSIGN_YES: "true"
     preconditions:
       - sh: regctl manifest head 'ocidir://{{ .LOCAL_IMAGE_REFERENCE }}' > /dev/null 2>&1
         msg: >-
@@ -225,7 +227,7 @@ tasks:
       #   msg: Missing authentication for repository in container registry ('{{ .REPOSITORY_IN_CONTAINER_REGISTRY }}').
       - sh: |
           timeout 30s \
-            cosign sign-blob --yes \
+            cosign sign-blob \
             --bundle=/dev/null <(echo test-blob) </dev/null > /dev/null 2>&1
         msg: Cosign could not detect any OIDC identity token for signing and attestation.
     cmds:
@@ -242,7 +244,7 @@ tasks:
           regctl artifact get \
             'ocidir://{{ .IMAGE_LAYOUT_DIRECTORY }}@{{ .ITEM.vulnerabilityReport }}' \
               | trivy convert --format=cosign-vuln /dev/stdin \
-              | cosign attest --yes --type=vuln --predicate=- \
+              | cosign attest --type=vuln --predicate=- \
                 '{{ .REPOSITORY_IN_CONTAINER_REGISTRY }}@{{ .ITEM.image }}'
 
   package-application-layer:
