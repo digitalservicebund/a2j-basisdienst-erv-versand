@@ -21,7 +21,7 @@ describe("send EGVP v1 example message", () => {
       expect.hasAssertions();
       const messageBrokerSettings = await loadMessageBrokerConnectionSettings();
       const correlationId = globalThis.crypto.randomUUID();
-      const request = buildExampleMessageRequest(
+      const request = await buildExampleMessageRequest(
         messageBrokerSettings,
         correlationId,
       );
@@ -101,6 +101,7 @@ async function readSecretFile(filePath: string): Promise<string> {
 
 const messageBrokerTestSettings = {
   credentialsDir: "/etc/amqp-credentials",
+  postfachDir: "/etc/postfach",
   requiredProtocol: "amqps:",
   replyTimeoutMs: 60_000,
   testTimeoutBufferMs: 10_000,
@@ -111,6 +112,10 @@ const mountedCredentialFiles = {
   username: join(messageBrokerTestSettings.credentialsDir, "username"),
   password: join(messageBrokerTestSettings.credentialsDir, "password"),
 } as const;
+
+const mountedPostfachFiles = {
+  safeId: join(messageBrokerTestSettings.postfachDir, "safe-id"),
+};
 
 async function openMessageBrokerConnection(
   messageBrokerSettings: MessageBrokerConnectionSettings,
@@ -130,15 +135,15 @@ async function openMessageBrokerConnection(
   return messageBrokerConnection;
 }
 
-function buildExampleMessageRequest(
+async function buildExampleMessageRequest(
   messageBrokerSettings: MessageBrokerConnectionSettings,
   correlationId: string,
-): ExampleMessageRequest {
+): Promise<ExampleMessageRequest> {
   return {
     exchange: egvpV1MessagingSpec.requestsExchange,
     replyQueue: messageBrokerSettings.replyQueue,
     correlationId,
-    payload: { receiver: readReceiverSafeId() },
+    payload: { receiver: await readSecretFile(mountedPostfachFiles.safeId) },
     properties: {
       contentType: egvpV1MessagingSpec.contentType,
       type: egvpV1MessagingSpec.requestMessageType,
@@ -147,17 +152,6 @@ function buildExampleMessageRequest(
       persistent: true,
     },
   };
-}
-
-function readReceiverSafeId(): string {
-  const receiverSafeId = process.env["RECEIVER_SAFE_ID"]?.trim();
-  if (receiverSafeId === undefined || receiverSafeId === "") {
-    throw new Error(
-      "Set RECEIVER_SAFE_ID to the SAFE-ID of the EGVP test recipient.",
-    );
-  }
-
-  return receiverSafeId;
 }
 
 const egvpV1MessagingSpec = {
