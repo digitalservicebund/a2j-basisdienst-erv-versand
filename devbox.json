@@ -1,7 +1,7 @@
 {
   "$schema": "https://raw.githubusercontent.com/jetify-com/devbox/refs/tags/0.23.0/.schema/devbox.schema.json",
   "devbox_version": {
-    "version":     "0.23.0",
+    "version": "0.23.0",
     "on_mismatch": "auto"
   },
   "packages": [
