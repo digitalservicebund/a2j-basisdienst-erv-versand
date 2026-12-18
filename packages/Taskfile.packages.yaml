@@ -229,7 +229,6 @@ tasks:
             --bundle=/dev/null <(echo test-blob) </dev/null > /dev/null 2>&1
         msg: Cosign could not detect any OIDC identity token for signing and attestation.
     cmds:
-      - exit 1
       - |
         regctl image copy \
           --verbosity=info \
