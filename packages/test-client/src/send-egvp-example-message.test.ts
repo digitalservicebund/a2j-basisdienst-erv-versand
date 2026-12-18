@@ -3,64 +3,54 @@ import { describe, expect, it, onTestFinished } from "vitest";
 import { join } from "node:path";
 import { readFile } from "node:fs/promises";
 
-const messageBrokerTestSettings = {
-  credentialsDir: "/etc/amqp-credentials",
-  requiredProtocol: "amqps:",
-  replyTimeoutMs: 60_000,
-  testTimeoutBufferMs: 10_000,
-} as const;
+describe("send EGVP v1 example message", () => {
+  it("connects securely to the message broker and opens a channel", async () => {
+    expect.hasAssertions();
+    const messageBrokerSettings = await loadMessageBrokerConnectionSettings();
+    const messageBrokerConnection = await openMessageBrokerConnection(
+      messageBrokerSettings,
+    );
+    const messageBrokerChannel = await messageBrokerConnection.createChannel();
+    messageBrokerChannel.on("error", () => {});
+    await expect(messageBrokerChannel.close()).resolves.toBeUndefined();
+  });
 
-const egvpV1MessagingSpec = {
-  requestsExchange: "requests",
-  replyQueuePrefix: "replies.",
-  contentType: "application/json",
-  requestMessageType: "de.justiz.basisdienst.erv.send-egvp-example-message.v1",
-  replyMessageType: "de.justiz.basisdienst.erv.egvp-message-sent.v1",
-} as const;
+  it(
+    "sends an example message and receives a delivery reply",
+    async () => {
+      expect.hasAssertions();
+      const messageBrokerSettings = await loadMessageBrokerConnectionSettings();
+      const correlationId = globalThis.crypto.randomUUID();
+      const request = buildExampleMessageRequest(
+        messageBrokerSettings,
+        correlationId,
+      );
 
-const mountedCredentialFiles = {
-  uri: join(messageBrokerTestSettings.credentialsDir, "uri"),
-  username: join(messageBrokerTestSettings.credentialsDir, "username"),
-  password: join(messageBrokerTestSettings.credentialsDir, "password"),
-} as const;
+      const messageBrokerConnection = await openMessageBrokerConnection(
+        messageBrokerSettings,
+      );
+      const confirmChannel =
+        await messageBrokerConnection.createConfirmChannel();
+      const pendingReply = await listenForReply(confirmChannel, request);
 
-async function readSecretFile(filePath: string): Promise<string> {
-  const fileContent = await readFile(filePath, "utf8").catch(
-    (error: unknown) => {
-      throw new Error(`Failed to read credential file "${filePath}".`, {
-        cause: error,
+      await publishRequest(confirmChannel, request);
+
+      const reply = await pendingReply.promise;
+      const parsedBody: unknown = JSON.parse(reply.content.toString("utf8"));
+
+      expect(reply.properties).toMatchObject({
+        correlationId,
+        type: egvpV1MessagingSpec.replyMessageType,
+      });
+      expect(parsedBody).toMatchObject({
+        // oxlint-disable-next-line typescript/no-unsafe-type-assertion
+        messageId: expect.any(String) as string,
       });
     },
+    messageBrokerTestSettings.replyTimeoutMs +
+      messageBrokerTestSettings.testTimeoutBufferMs,
   );
-
-  const trimmedValue = fileContent.trim();
-  if (trimmedValue === "") {
-    throw new Error(`Credential file "${filePath}" is empty.`);
-  }
-
-  return trimmedValue;
-}
-
-async function readMountedMessageBrokerCredentials(): Promise<MessageBrokerCredentials> {
-  const [uri, username, password] = await Promise.all([
-    readSecretFile(mountedCredentialFiles.uri),
-    readSecretFile(mountedCredentialFiles.username),
-    readSecretFile(mountedCredentialFiles.password),
-  ]);
-
-  return { uri, username, password };
-}
-
-function readReceiverSafeId(): string {
-  const receiverSafeId = process.env["RECEIVER_SAFE_ID"]?.trim();
-  if (receiverSafeId === undefined || receiverSafeId === "") {
-    throw new Error(
-      "Set RECEIVER_SAFE_ID to the SAFE-ID of the EGVP test recipient.",
-    );
-  }
-
-  return receiverSafeId;
-}
+});
 
 async function loadMessageBrokerConnectionSettings(): Promise<MessageBrokerConnectionSettings> {
   const messageBrokerCredentials = await readMountedMessageBrokerCredentials();
@@ -81,6 +71,46 @@ async function loadMessageBrokerConnectionSettings(): Promise<MessageBrokerConne
     replyQueue: `${egvpV1MessagingSpec.replyQueuePrefix}${messageBrokerCredentials.username}`,
   };
 }
+
+async function readMountedMessageBrokerCredentials(): Promise<MessageBrokerCredentials> {
+  const [uri, username, password] = await Promise.all([
+    readSecretFile(mountedCredentialFiles.uri),
+    readSecretFile(mountedCredentialFiles.username),
+    readSecretFile(mountedCredentialFiles.password),
+  ]);
+
+  return { uri, username, password };
+}
+
+async function readSecretFile(filePath: string): Promise<string> {
+  const fileContent = await readFile(filePath, "utf8").catch(
+    (error: unknown) => {
+      throw new Error(`Failed to read credential file "${filePath}".`, {
+        cause: error,
+      });
+    },
+  );
+
+  const trimmedValue = fileContent.trim();
+  if (trimmedValue === "") {
+    throw new Error(`Credential file "${filePath}" is empty.`);
+  }
+
+  return trimmedValue;
+}
+
+const messageBrokerTestSettings = {
+  credentialsDir: "/etc/amqp-credentials",
+  requiredProtocol: "amqps:",
+  replyTimeoutMs: 60_000,
+  testTimeoutBufferMs: 10_000,
+} as const;
+
+const mountedCredentialFiles = {
+  uri: join(messageBrokerTestSettings.credentialsDir, "uri"),
+  username: join(messageBrokerTestSettings.credentialsDir, "username"),
+  password: join(messageBrokerTestSettings.credentialsDir, "password"),
+} as const;
 
 async function openMessageBrokerConnection(
   messageBrokerSettings: MessageBrokerConnectionSettings,
@@ -118,6 +148,25 @@ function buildExampleMessageRequest(
     },
   };
 }
+
+function readReceiverSafeId(): string {
+  const receiverSafeId = process.env["RECEIVER_SAFE_ID"]?.trim();
+  if (receiverSafeId === undefined || receiverSafeId === "") {
+    throw new Error(
+      "Set RECEIVER_SAFE_ID to the SAFE-ID of the EGVP test recipient.",
+    );
+  }
+
+  return receiverSafeId;
+}
+
+const egvpV1MessagingSpec = {
+  requestsExchange: "requests",
+  replyQueuePrefix: "replies.",
+  contentType: "application/json",
+  requestMessageType: "de.justiz.basisdienst.erv.send-egvp-example-message.v1",
+  replyMessageType: "de.justiz.basisdienst.erv.egvp-message-sent.v1",
+} as const;
 
 async function listenForReply(
   confirmChannel: Pick<ConfirmChannel, "ack" | "consume" | "on">,
@@ -211,52 +260,3 @@ type ExampleMessageRequest = {
     readonly persistent: boolean;
   };
 };
-
-describe("send EGVP v1 example message", () => {
-  it("connects securely to the message broker and opens a channel", async () => {
-    expect.hasAssertions();
-    const messageBrokerSettings = await loadMessageBrokerConnectionSettings();
-    const messageBrokerConnection = await openMessageBrokerConnection(
-      messageBrokerSettings,
-    );
-    const messageBrokerChannel = await messageBrokerConnection.createChannel();
-    messageBrokerChannel.on("error", () => {});
-    await expect(messageBrokerChannel.close()).resolves.toBeUndefined();
-  });
-
-  it(
-    "sends an example message and receives a delivery reply",
-    async () => {
-      expect.hasAssertions();
-      const messageBrokerSettings = await loadMessageBrokerConnectionSettings();
-      const correlationId = globalThis.crypto.randomUUID();
-      const request = buildExampleMessageRequest(
-        messageBrokerSettings,
-        correlationId,
-      );
-
-      const messageBrokerConnection = await openMessageBrokerConnection(
-        messageBrokerSettings,
-      );
-      const confirmChannel =
-        await messageBrokerConnection.createConfirmChannel();
-      const pendingReply = await listenForReply(confirmChannel, request);
-
-      await publishRequest(confirmChannel, request);
-
-      const reply = await pendingReply.promise;
-      const parsedBody: unknown = JSON.parse(reply.content.toString("utf8"));
-
-      expect(reply.properties).toMatchObject({
-        correlationId,
-        type: egvpV1MessagingSpec.replyMessageType,
-      });
-      expect(parsedBody).toMatchObject({
-        // oxlint-disable-next-line typescript/no-unsafe-type-assertion
-        messageId: expect.any(String) as string,
-      });
-    },
-    messageBrokerTestSettings.replyTimeoutMs +
-      messageBrokerTestSettings.testTimeoutBufferMs,
-  );
-});
