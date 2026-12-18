@@ -140,6 +140,7 @@ tasks:
           OUTPUT_TARBALL: "{{ .ITEM.tar }}"
       - task: build-image
         vars:
+          COMPONENT_NAME: { ref: .COMPONENT_NAME }
           IMAGE_LAYOUT_DIRECTORY: { ref: .IMAGE_LAYOUT_DIRECTORY }
           APPLICATION_LAYERS: { ref: .APPLICATION_LAYERS }
           TARGET_IMAGE_TAG: { ref: .TARGET_IMAGE_TAG }
@@ -232,6 +233,7 @@ tasks:
           '{{ .REMOTE_IMAGE_REFERENCE }}'
       - |
         cosign sign --recursive \
+          --annotations="org.opencontainers.image.title=Cosign Signature" \
           '{{ .REPOSITORY_IN_CONTAINER_REGISTRY }}@{{ .IMAGE_DIGEST }}'
       - for: { var: IMAGES_WITH_VULNERABILITY_REPORT }
         cmd: |
@@ -307,6 +309,7 @@ tasks:
     internal: true
     requires:
       vars:
+        - COMPONENT_NAME # Used for annotations
         - IMAGE_LAYOUT_DIRECTORY
         # List of tarballs containing the application's build output and their target platform.
         # Each entry will be added as layer to the base image, producing a new image for the respective platform.
@@ -338,6 +341,7 @@ tasks:
         {{ range .APPLICATION_LAYERS }}--layer-add='tar={{ .tar }},platform={{ .platform }}' {{ end }} \
         --workdir='{{ .WORKING_DIRECTORY_IN_IMAGE}}' \
         --config-cmd='{{ .WORKING_DIRECTORY_IN_IMAGE }}' \
+        --annotation='org.opencontainers.image.title={{ .COMPONENT_NAME }}'
         --annotation='org.opencontainers.image.revision={{ .GIT_COMMIT_HASH }}' \
         --time='set={{ .GIT_COMMIT_TIMESTAMP }},base-ref=ocidir://{{ .IMAGE_LAYOUT_DIRECTORY }}:{{ .LOCAL_BASE_IMAGE_TAG }}'
 
