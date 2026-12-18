@@ -21,6 +21,7 @@ jobs:
     permissions:
       security-events: write # Upload reports from vulnerability scans
       packages: write # Publish images to container registry
+      id-token: write # Signing of container images and their attestations
     steps:
       - name: checkout codebase
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
