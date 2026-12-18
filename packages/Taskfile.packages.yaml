@@ -341,7 +341,7 @@ tasks:
         {{ range .APPLICATION_LAYERS }}--layer-add='tar={{ .tar }},platform={{ .platform }}' {{ end }} \
         --workdir='{{ .WORKING_DIRECTORY_IN_IMAGE}}' \
         --config-cmd='{{ .WORKING_DIRECTORY_IN_IMAGE }}' \
-        --annotation='org.opencontainers.image.title={{ .COMPONENT_NAME }}'
+        --annotation='org.opencontainers.image.title={{ .COMPONENT_NAME }}' \
         --annotation='org.opencontainers.image.revision={{ .GIT_COMMIT_HASH }}' \
         --time='set={{ .GIT_COMMIT_TIMESTAMP }},base-ref=ocidir://{{ .IMAGE_LAYOUT_DIRECTORY }}:{{ .LOCAL_BASE_IMAGE_TAG }}'
 
