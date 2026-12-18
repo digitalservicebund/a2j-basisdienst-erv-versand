@@ -165,8 +165,10 @@ tasks:
     desc: copy images of a component to a container registry, sign it, and upload vulnerability attestations
     summary: |
       The component must have been built and successfully verified beforehand.
-      Vulnerability reports must already exist as referring OCI artifacts for
-      secure, comprehensible coupling with the build phase.
+      The task does intentionally not depend on the build task itself, but
+      requires orchestration on a higher level. Furthermore, also vulnerability
+      reports must already exist as referring OCI artifacts for secure,
+      comprehensible coupling with the build phase.
 
       Copying images requires to be authenticated and authorized for the
       respective repository in the container registry. It is expected that the

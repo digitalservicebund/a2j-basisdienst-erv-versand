@@ -47,7 +47,7 @@ tasks:
       - packages:build
 
   publish:
-    desc: publish built artifacts, for example by publishing images to a the container registry
+    desc: publish built artifacts, for example copying images to a container registry
     deps:
       - packages:publish
 
@@ -62,8 +62,8 @@ tasks:
       - task: check
 
   verify:codebase-integrity:
-    desc: verify integrity of full codebase due to actively changing its content
-    summary: intended to be run in continuous integration environment for any commit
+    desc: verify integrity of full codebase with new content changes
+    summary: intended to be run in continuous integration environment for every commit
     preconditions:
       - sh: test -z '{{ .CLI_ARGS }}'
         msg: "no list of files must be provided as command-line argument"
