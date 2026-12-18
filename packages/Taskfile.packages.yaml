@@ -345,6 +345,7 @@ tasks:
         --annotation='org.opencontainers.image.title={{ .COMPONENT_NAME }}' \
         --annotation='org.opencontainers.image.description={{ .COMPONENT_NAME }}' \
         --annotation='org.opencontainers.image.revision={{ .GIT_COMMIT_HASH }}' \
+        --annotation='org.opencontainers.image.source={{ .IMAGE_SOURCE_URL }}' \
         --time='set={{ .GIT_COMMIT_TIMESTAMP }},base-ref=ocidir://{{ .IMAGE_LAYOUT_DIRECTORY }}:{{ .LOCAL_BASE_IMAGE_TAG }}'
 
   pull-image:
@@ -493,3 +494,4 @@ vars:
   OCI_IMAGE_LAYOUTS_BASE_DIRECTORY: "{{ .ARTIFACT_DIRECTORY }}/oci-image-layouts"
   WORKING_DIRECTORY_IN_IMAGE: "/application"
   VULNERABILITY_REPORT_ARTIFACT_TYPE: application/vnd.trivy-vulnerability-report+json
+  IMAGE_SOURCE_URL: https://github.com/digitalservicebund/a2j-basisdienst-erv-versand
