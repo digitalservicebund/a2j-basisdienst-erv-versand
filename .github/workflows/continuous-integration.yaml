@@ -12,8 +12,8 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  verify-codebase-integrity:
-    name: Verify Codebase Integrity
+  continuous-integration:
+    name: Verify Codebase Integrity and Publish Build Artifacts
     runs-on: ubuntu-latest
     defaults:
       run:
