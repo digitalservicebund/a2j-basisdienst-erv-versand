@@ -222,14 +222,8 @@ tasks:
           Missing or more than one vulnerability report for some images for
           '{{ .COMPONENT_NAME }}' with tag '{{ .IMAGE_TAG }}'. Make sure all
           components are properly built and verified before publication.
-      # Enable once the repository exists after first publication:
-      # - sh: regctl tag ls '{{ .REPOSITORY_IN_CONTAINER_REGISTRY }}' > /dev/null 2>&1
-      #   msg: Missing authentication for repository in container registry ('{{ .REPOSITORY_IN_CONTAINER_REGISTRY }}').
-      - sh: |
-          timeout 30s \
-            cosign sign-blob \
-            --bundle=/dev/null <(echo test-blob) </dev/null > /dev/null 2>&1
-        msg: Cosign could not detect any OIDC identity token for signing and attestation.
+      - sh: regctl tag ls '{{ .REPOSITORY_IN_CONTAINER_REGISTRY }}' > /dev/null 2>&1
+        msg: Missing authentication for repository in container registry ('{{ .REPOSITORY_IN_CONTAINER_REGISTRY }}').
     cmds:
       - |
         regctl image copy \
