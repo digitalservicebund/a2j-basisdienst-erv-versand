@@ -1,0 +1,24 @@
+{
+  "$schema": "https://www.schemastore.org/package.json",
+  "name": "courier",
+  "private": true,
+  "description": "Courier to transfer EGVP messages, triggered by requests via message broker.",
+  "author": "Team Court Communication (Access to Justice) - DigitalService GmbH des Bundes",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/digitalservicebund/a2j-basisdienst-erv-versand",
+    "directory": "packages/courier"
+  },
+  "main": "./src/main.ts",
+  "type": "module",
+  "files": [
+    "./src/"
+  ],
+  "dependencies": {
+    "effect": "catalog:"
+  },
+  "devDependencies": {
+    "@types/node": "catalog:"
+  }
+}

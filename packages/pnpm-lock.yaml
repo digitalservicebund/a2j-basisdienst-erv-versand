@@ -12,6 +12,9 @@ catalogs:
     amqplib:
       specifier: ^2.4.3
       version: 2.4.3
+    effect:
+      specifier: ^4.2.1
+      version: 4.2.1
     typescript:
       specifier: ^7.0.2
       version: 7.0.2
@@ -29,6 +32,16 @@ importers:
       typescript:
         specifier: 'catalog:'
         version: 7.0.2
+
+  courier:
+    dependencies:
+      effect:
+        specifier: 'catalog:'
+        version: 4.2.1
+    devDependencies:
+      '@types/node':
+        specifier: 'catalog:'
+        version: 26.6.11
 
   test-client:
     dependencies:
@@ -323,6 +336,9 @@ packages:
   detect-libc@2.1.2:
     resolution: {integrity: sha512-Btj2BOOO83o3WyH59e8MgXsxEQVcarkUOpEYrubB0urwnN10yQ364rsiByU11nZlqWYZm05i/of7io4mzihBtQ==}
     engines: {node: '>=8'}
+
+  effect@4.2.1:
+    resolution: {integrity: sha512-8iAVVp7ERkoZ/UnvdLryTMv84qJZTdcBHDJgKuPWsfZNrIvcE+otuWtFeEXvobvCmJqoJ++V18Va7ZjNbF2+xw==}
 
   es-module-lexer@2.3.2:
     resolution: {integrity: sha512-poHGpORABojJJucnV9KbOavETW8lBVnphkW77ER5/BQ5Fz7oXSoCNek7IH3vR5nRjdsEz926ibFYX8KtLQmdyw==}
@@ -728,6 +744,8 @@ snapshots:
   chai@6.3.0: {}
 
   detect-libc@2.1.2: {}
+
+  effect@4.2.1: {}
 
   es-module-lexer@2.3.2: {}
 

@@ -12,3 +12,4 @@ catalog:
   vitest: ^5.1.2
   "@types/node": ^26.6.11
   amqplib: ^2.4.3
+  effect: ^4.2.1
