@@ -56,4 +56,12 @@
     "eslint/max-params": ["error", { "max": 8 }], // Real world code can still be clean with more than 3 (default) parameters
     "vitest/no-importing-vitest-globals": "off", // Conflict with vitest/prefer-importing-vitest-globals; both are enabled by "style": "error", causing both importing and omitting Vitest globals to fail.
   },
+  "overrides": [
+    {
+      "files": ["**/*.config.ts"],
+      "rules": {
+        "import/no-default-export": "off", // Commonly required
+      },
+    },
+  ],
 }
