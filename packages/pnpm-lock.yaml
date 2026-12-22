@@ -47,12 +47,12 @@ importers:
         version: 26.6.12
       typescript-configuration:
         specifier: 'catalog:'
-        version: link:typescript-configuration
+        version: link:configuration/typescript
       vitest:
         specifier: 'catalog:'
         version: 5.1.2(@types/node@26.6.12)(vite@8.4.5(@types/node@26.6.12))
 
-  courier:
+  applications/courier:
     dependencies:
       '@effect/platform-node':
         specifier: 'catalog:'
@@ -72,15 +72,15 @@ importers:
         version: 26.6.12
       typescript-configuration:
         specifier: 'catalog:'
-        version: link:../typescript-configuration
+        version: link:../../configuration/typescript
       vitest:
         specifier: 'catalog:'
         version: 5.1.2(@types/node@26.6.12)(vite@8.4.5(@types/node@26.6.12))
       vitest-configuration:
         specifier: 'catalog:'
-        version: link:../vitest-configuration
+        version: link:../../configuration/vitest
 
-  test-client:
+  applications/test-client:
     dependencies:
       amqplib:
         specifier: 'catalog:'
@@ -94,14 +94,14 @@ importers:
         version: 26.6.12
       typescript-configuration:
         specifier: 'catalog:'
-        version: link:../typescript-configuration
+        version: link:../../configuration/typescript
       vitest-configuration:
         specifier: 'catalog:'
-        version: link:../vitest-configuration
+        version: link:../../configuration/vitest
 
-  typescript-configuration: {}
+  configuration/typescript: {}
 
-  vitest-configuration:
+  configuration/vitest:
     dependencies:
       vitest:
         specifier: 'catalog:'

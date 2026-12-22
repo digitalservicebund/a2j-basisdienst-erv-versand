@@ -2,8 +2,8 @@
   "$schema": "https://www.schemastore.org/tsconfig.json",
   "files": [],
   "references": [
-    { "path": "./test-client/" },
-    { "path": "./courier/" },
+    { "path": "./applications/test-client/" },
+    { "path": "./applications/courier/" },
     { "path": "./tsconfig.tooling.json/" }
   ],
   "compilerOptions": {

@@ -1,5 +1,8 @@
 # $schema: https://www.schemastore.org/pnpm-workspace.json
-packages: ["*"]
+packages:
+  - ./applications/*
+  - ./libraries/*
+  - ./configuration/*
 engineStrict: true
 pmOnFail: error
 trustPolicy: no-downgrade

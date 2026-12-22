@@ -64,25 +64,22 @@ tasks:
       - sh: 'test -z "$CI" || test -z "$(git status --porcelain)"'
         msg: The Git worktree is not allowed to be dirty when building within a continuous integration environment.
     cmds:
-      - for: { var: COMPONENTS }
-        task: build:component
+      - for: { var: APPLICATIONS }
+        task: build:application
         vars:
-          COMPONENT_NAME: "{{ .KEY }}"
+          APPLICATION_NAME: "{{ .KEY }}"
           PACKAGE_DIRECTORY_NAME: "{{ .ITEM.packageDirectoryName }}"
           TARGET_IMAGE_TAG: "{{ .GIT_COMMIT_HASH }}"
           PLATFORMS: [linux/amd64, linux/arm64]
-      - for: { var: COMPONENTS }
+      - for: { var: APPLICATIONS }
         task: scan-images-in-index-for-vulnerabilities
         vars:
-          COMPONENT_NAME: "{{ .KEY }}"
+          APPLICATION_NAME: "{{ .KEY }}"
           IMAGE_TAG: "{{ .GIT_COMMIT_HASH }}"
 
-  build:component:
-    desc: build a single deployable component as container image based on an application package
+  build:application:
+    desc: build a single application as container image based for deployment
     summary: |
-      A component is a deployable unit, some runnable workload in form of a
-      container image, built from an application package in this workspace.
-
       The output container images are built from a Node.js base image plus an
       application layer containing the deployment output, including all
       runtime dependencies. Applications are started based on the `main`
@@ -94,7 +91,7 @@ tasks:
       straightforward. To publish artifacts for remote deployments, pass a list
       of target `PLATFORMS` to support.
 
-      Built components are cached automatically based on the
+      Built applications are cached automatically based on the
       `TARGET_IMAGE_TAG` and will not be overwritten by default. For
       interactive development locally, especially on a "dirty" worktree, use the
       `--force` flag to rebuild the image.
@@ -109,7 +106,7 @@ tasks:
     #
     # Possible future improvements:
     #  - Parallelization of builds on multiple levels to improve performance.
-    #  - Shared base image cache for all components.
+    #  - Shared base image cache for all applications.
     #  - Split node_modules into own image layer and keep application layer
     #    itself platform independent. Under the assumptions that dependencies
     #    change more rarely than application, this requires pushing less data
@@ -117,7 +114,7 @@ tasks:
 
     requires:
       vars:
-        - COMPONENT_NAME # Used to name output artifacts and as identifier in reports.
+        - APPLICATION_NAME # Used to name output artifacts and as identifier in reports.
         - PACKAGE_DIRECTORY_NAME # In the workspace root where the application is implemented.
         - TARGET_IMAGE_TAG # Tag of the output container image index that will be built.
     deps: [setup:development-environment]
@@ -125,12 +122,12 @@ tasks:
       PLATFORM_OF_LOCAL_MACHINE: '{{ printf "linux/%s" ARCH }}' # Linux as OS also works for MacOS.
       PLATFORMS:
         ref: "default (list .PLATFORM_OF_LOCAL_MACHINE) .PLATFORMS"
-      IMAGE_LAYOUT_DIRECTORY: "{{ .OCI_IMAGE_LAYOUTS_BASE_DIRECTORY }}/{{ .COMPONENT_NAME }}"
+      IMAGE_LAYOUT_DIRECTORY: "{{ .OCI_IMAGE_LAYOUTS_BASE_DIRECTORY }}/{{ .APPLICATION_NAME }}"
       APPLICATION_LAYERS_AS_JSON: # Intermediate representation for mapping logic.
         sh: |
           jq --compact-output --null-input \
             --argjson platforms '{{ .PLATFORMS | toJson }}' \
-            --arg tarDirectory '{{ .ARTIFACT_DIRECTORY }}/application-layers/{{ .COMPONENT_NAME }}' \
+            --arg tarDirectory '{{ .ARTIFACT_DIRECTORY }}/application-layers/{{ .APPLICATION_NAME }}' \
             '$platforms | map({ platform: ., tar: "\($tarDirectory)/\(gsub("/"; "-")).tar" })'
       APPLICATION_LAYERS: { ref: "fromJson .APPLICATION_LAYERS_AS_JSON" }
       TARGET_IMAGE: "{{ .IMAGE_LAYOUT_DIRECTORY }}:{{ .TARGET_IMAGE_TAG }}"
@@ -146,15 +143,15 @@ tasks:
           OUTPUT_TARBALL: "{{ .ITEM.tar }}"
       - task: build-image
         vars:
-          COMPONENT_NAME: { ref: .COMPONENT_NAME }
+          APPLICATION_NAME: { ref: .APPLICATION_NAME }
           IMAGE_LAYOUT_DIRECTORY: { ref: .IMAGE_LAYOUT_DIRECTORY }
           APPLICATION_LAYERS: { ref: .APPLICATION_LAYERS }
           TARGET_IMAGE_TAG: { ref: .TARGET_IMAGE_TAG }
-      - echo "Container image for '{{ .COMPONENT_NAME }}' available at '{{ .TARGET_IMAGE }}'"
+      - echo "Container image for '{{ .APPLICATION_NAME }}' available at '{{ .TARGET_IMAGE }}'"
 
   packages:publish:
     internal: true
-    prompt: Are you sure you want to publish all deployable components?
+    prompt: Are you sure you want to publish all applications for deployment?
     preconditions:
       - sh: |
           timeout 30s \
@@ -162,16 +159,16 @@ tasks:
             --bundle=/dev/null <(echo test-blob) </dev/null > /dev/null 2>&1
         msg: Cosign could not detect any OIDC identity token for signing and attestation.
     cmds:
-      - for: { var: COMPONENTS }
-        task: publish:component
+      - for: { var: APPLICATIONS }
+        task: publish:application
         vars:
-          COMPONENT_NAME: "{{ .KEY }}"
+          APPLICATION_NAME: "{{ .KEY }}"
           REPOSITORY_IN_CONTAINER_REGISTRY: "{{ .ITEM.repositoryInContainerRegistry }}"
 
-  publish:component:
-    desc: copy images of a component to a container registry, sign it, and upload vulnerability attestations
+  publish:application:
+    desc: copy images of an application to a container registry, sign it, and upload vulnerability attestations
     summary: |
-      The component must have been built and successfully verified beforehand.
+      The application must have been built and successfully verified beforehand.
       The task does intentionally not depend on the build task itself, but
       requires orchestration on a higher level. Furthermore, also vulnerability
       reports must already exist as referring OCI artifacts for secure,
@@ -192,11 +189,11 @@ tasks:
     deps: [setup:development-environment]
     requires:
       vars:
-        - COMPONENT_NAME
+        - APPLICATION_NAME
         - REPOSITORY_IN_CONTAINER_REGISTRY
     vars:
       IMAGE_TAG: { ref: .GIT_COMMIT_HASH }
-      IMAGE_LAYOUT_DIRECTORY: "{{ .OCI_IMAGE_LAYOUTS_BASE_DIRECTORY }}/{{ .COMPONENT_NAME }}"
+      IMAGE_LAYOUT_DIRECTORY: "{{ .OCI_IMAGE_LAYOUTS_BASE_DIRECTORY }}/{{ .APPLICATION_NAME }}"
       IMAGE_DIGEST:
         sh: |
           regctl image digest \
@@ -221,14 +218,14 @@ tasks:
     preconditions:
       - sh: regctl manifest head 'ocidir://{{ .LOCAL_IMAGE_REFERENCE }}' > /dev/null 2>&1
         msg: >-
-          Could not find container image for '{{ .COMPONENT_NAME }}' with tag
-          '{{ .IMAGE_TAG }}'. Make sure all components are built and verified
+          Could not find container image for '{{ .APPLICATION_NAME }}' with tag
+          '{{ .IMAGE_TAG }}'. Make sure all applications are built and verified
           before publication.
       - sh: jq --exit-status 'length > 0 and all(.vulnerabilityReport != null)' <<< '{{ .IMAGES_WITH_VULNERABILITY_REPORT_AS_JSON }}' > /dev/null
         msg: >-
           Missing or more than one vulnerability report for some images for
-          '{{ .COMPONENT_NAME }}' with tag '{{ .IMAGE_TAG }}'. Make sure all
-          components are properly built and verified before publication.
+          '{{ .APPLICATION_NAME }}' with tag '{{ .IMAGE_TAG }}'. Make sure all
+          applications are properly built and verified before publication.
       - sh: regctl tag ls '{{ .REPOSITORY_IN_CONTAINER_REGISTRY }}' > /dev/null 2>&1
         msg: Missing authentication for repository in container registry ('{{ .REPOSITORY_IN_CONTAINER_REGISTRY }}').
     cmds:
@@ -278,8 +275,8 @@ tasks:
       PNPM_CPU_ARGUMENT: '{{ if eq .ARCHITECTURE "amd64" }}x64{{ else }}{{ .ARCHITECTURE  }}{{end}}' # e.g., amd64 ~> x64
       PNPM_DEPLOY_OUTPUT_DIRECTORY: "{{ .ARTIFACT_DIRECTORY }}/pnpm-deploy/{{ .PACKAGE_DIRECTORY_NAME }}"
     preconditions:
-      - sh: '[[ -d "{{ .TASKFILE_DIR }}/{{ .PACKAGE_DIRECTORY_NAME }}" ]]'
-        msg: 'No package directory found in workspace with name "{{ .PACKAGE_DIRECTORY_NAME }}"'
+      - sh: '[[ -d "{{ .TASKFILE_DIR }}/applications/{{ .PACKAGE_DIRECTORY_NAME }}" ]]'
+        msg: 'No application package directory found in workspace with name "{{ .PACKAGE_DIRECTORY_NAME }}"'
     cmds:
       - defer: |
           rm --force --recursive '{{ .PNPM_DEPLOY_OUTPUT_DIRECTORY }}'
@@ -288,7 +285,7 @@ tasks:
       - |
         pnpm deploy \
           --dir '{{ .TASKFILE_DIR }}' \
-          --filter='./{{ .PACKAGE_DIRECTORY_NAME }}' \
+          --filter='./applications/{{ .PACKAGE_DIRECTORY_NAME }}' \
           --prod \
           --os='{{ .PNPM_OS_ARGUMENT }}' \
           --cpu='{{ .PNPM_CPU_ARGUMENT }}' \
@@ -316,7 +313,7 @@ tasks:
     internal: true
     requires:
       vars:
-        - COMPONENT_NAME # Used for annotations
+        - APPLICATION_NAME # Used for annotations
         - IMAGE_LAYOUT_DIRECTORY
         # List of tarballs containing the application's build output and their target platform.
         # Each entry will be added as layer to the base image, producing a new image for the respective platform.
@@ -348,8 +345,8 @@ tasks:
         {{ range .APPLICATION_LAYERS }}--layer-add='tar={{ .tar }},platform={{ .platform }}' {{ end }} \
         --workdir='{{ .WORKING_DIRECTORY_IN_IMAGE}}' \
         --config-cmd='["."]' \
-        --annotation='org.opencontainers.image.title={{ .COMPONENT_NAME }}' \
-        --annotation='org.opencontainers.image.description={{ .COMPONENT_NAME }}' \
+        --annotation='org.opencontainers.image.title={{ .APPLICATION_NAME }}' \
+        --annotation='org.opencontainers.image.description={{ .APPLICATION_NAME }}' \
         --annotation='org.opencontainers.image.revision={{ .GIT_COMMIT_HASH }}' \
         --annotation='org.opencontainers.image.source={{ .IMAGE_SOURCE_URL }}' \
         --time='set={{ .GIT_COMMIT_TIMESTAMP }},base-ref=ocidir://{{ .IMAGE_LAYOUT_DIRECTORY }}:{{ .LOCAL_BASE_IMAGE_TAG }}'
@@ -387,10 +384,10 @@ tasks:
     deps: [setup:development-environment]
     requires:
       vars:
-        - COMPONENT_NAME # Used to find local OCI image layout and used in reports as SARIF category.
+        - APPLICATION_NAME # Used to find local OCI image layout and used in reports as SARIF category.
         - IMAGE_TAG
     vars:
-      IMAGE_LAYOUT_DIRECTORY: "{{ .OCI_IMAGE_LAYOUTS_BASE_DIRECTORY }}/{{ .COMPONENT_NAME }}"
+      IMAGE_LAYOUT_DIRECTORY: "{{ .OCI_IMAGE_LAYOUTS_BASE_DIRECTORY }}/{{ .APPLICATION_NAME }}"
       IMAGES_AS_JSON: # Intermediate representation for mapping logic.
         sh: |
           regctl manifest get \
@@ -403,7 +400,7 @@ tasks:
       task: scan-image-for-vulnerabilities
       vars:
         LOCAL_IMAGE_REFERENCE: "{{ .IMAGE_LAYOUT_DIRECTORY }}@{{ .ITEM.digest }}"
-        REPORT_CATEGORY_NAME: '{{ .COMPONENT_NAME }}-{{ replace "/" "-" .ITEM.platform }}'
+        REPORT_CATEGORY_NAME: '{{ .APPLICATION_NAME }}-{{ replace "/" "-" .ITEM.platform }}'
 
   scan-image-for-vulnerabilities:
     desc: scan a given OCI container image for vulnerabilities - produces reports
@@ -488,7 +485,7 @@ tasks:
         '{{ .SARIF_REPORT_FILE }}' > /dev/null
 
 vars:
-  COMPONENTS:
+  APPLICATIONS:
     map:
       courier:
         packageDirectoryName: courier
