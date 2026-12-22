@@ -98,7 +98,7 @@ if (import.meta.vitest) {
       );
     });
 
-    describe("StartupProbe", () => {
+    describe(StartupProbe, () => {
       it.effect("is not ready initially", () =>
         Effect.gen(function* () {
           const probe = yield* StartupProbe;

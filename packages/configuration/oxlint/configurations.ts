@@ -55,6 +55,7 @@ export const base = {
     ], // Else it becomes painful in functional chains like .map().filter()
     "eslint/max-params": ["error", { max: 8 }], // Real world code can still be clean with more than 3 (default) parameters
     "vitest/no-importing-vitest-globals": "off", // Conflict with vitest/prefer-importing-vitest-globals; both are enabled by "style": "error", causing both importing and omitting Vitest globals to fail.
+    "vitest/prefer-describe-function-title": "error", // More explicit and refactoring advantages.
   },
   overrides: [
     {
