@@ -2,7 +2,7 @@
   "$schema": "https://www.schemastore.org/package.json",
   "name": "test-client",
   "private": true,
-  "description": "Test client running post-deployment verification tests as promotion gate.",
+  "description": "Test client running as post-sync deployment check and as scheduled health check.",
   "author": "Team Court Communication (Access to Justice) - DigitalService GmbH des Bundes",
   "license": "MIT",
   "repository": {
