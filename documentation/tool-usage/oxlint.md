@@ -8,26 +8,6 @@
 
 Oxlint is wired into the `task check` and `task fix`.
 
-## Configuration as JSON Not TypeScript
-
-Oxlint supports plain JSON files for configuration. It also supports the common
-approach of having a `*.config.ts` file, using an ECMAScript with TypeScript.
-Because we install Oxlint via our reproducible development environment, we must
-use JSON. The TypeScript version is only properly supported when installed as
-NodeJS module for a package.
-
-We use JSON with comments (`.jsonc` file ending) to allow documenting minor
-decisions. For example why certain rules are turned off or changed from their
-default configuration options. The repository configuration is in
-[`.oxlintrc.jsonc`](../../packages/.oxlintrc.jsonc).
-
-## Distributed Configuration
-
-We keep a shared configuration in the workspace root. Settings on this level are
-supposed to apply to all packages in the workspace. For package specific
-settings, we prefer autonomous packages with configuration file extension local
-to each package.
-
 ## Let Oxlint Discover Files
 
 For repository-wide runs, Task invokes Oxlint on the repository root and lets

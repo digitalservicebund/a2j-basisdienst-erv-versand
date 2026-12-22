@@ -1,19 +1,19 @@
-// Tool usage documentation at: ../documentation/tool-usage/oxlint.md
-{
-  "$schema": "https://raw.githubusercontent.com/oxc-project/oxc/refs/heads/main/npm/oxlint/configuration_schema.json",
-  "plugins": ["typescript", "unicorn", "oxc", "import", "vitest"],
-  "categories": {
-    "correctness": "error",
-    "suspicious": "error",
-    "pedantic": "error",
-    "perf": "error",
-    "style": "error",
+import type { OxlintConfig } from "oxlint"; // Notice Oxlint is installed via Devbox.
+
+export const base = {
+  plugins: ["typescript", "unicorn", "oxc", "import", "vitest"],
+  categories: {
+    correctness: "error",
+    suspicious: "error",
+    pedantic: "error",
+    perf: "error",
+    style: "error",
   },
-  "options": {
-    "typeAware": true,
-    "reportUnusedDisableDirectives": "error",
+  options: {
+    typeAware: true,
+    reportUnusedDisableDirectives: "error",
   },
-  "rules": {
+  rules: {
     // Adaptions to rules enabled by categories:
     "unicorn/filename-case": "off", // Undecided yet, gonna add ls-lint soon
     "unicorn/prefer-string-raw": "off", // Breaks static literal type inference.
@@ -30,7 +30,7 @@
     "import/prefer-default-export": "off", // Strongly believe in named exports for better imports.
     "import/exports-last": "off", // Against our design principles of module ordering.
     "import/group-exports": "off", // Against our design principles of module ordering.
-    "import/consistent-type-specifier-style": ["error", "prefer-inline"], // Conflict with eslint/no-duplicate-imports.
+    "import/consistent-type-specifier-style": ["error", "prefer-inline"], // Conflict with no-duplicate-imports.
     "func-style": ["error", "declaration"],
 
     // Manually enabled rules from the 'restriction' category:
@@ -39,7 +39,7 @@
     "eslint/no-empty": "error", // Usually a code smell of unfinished work.
     "eslint/no-eq-null": "error", // Require type checking operator for security.
     "oxc/no-barrel-file": "error", // Can hurt upstream builds for performance and tree-shaking.
-    "oxc/no-const-enum": "error", // Our enums must remain usable by library users.
+    "oxc/no-const-enum": "error", // Our enumerations must remain usable by library users.
     "import/no-cycle": "error", // Avoid confusing bugs due to weak architecture.
     "import/no-relative-parent-imports": "error", // Avoid such dependencies or use path alias.
     "import/no-default-export": "error", // We prefer named imports/exports for controlled naming.
@@ -50,18 +50,32 @@
     "typescript/prefer-readonly-parameter-types": [
       "error",
       {
-        "ignoreInferredTypes": true,
+        ignoreInferredTypes: true,
       },
     ], // Else it becomes painful in functional chains like .map().filter()
-    "eslint/max-params": ["error", { "max": 8 }], // Real world code can still be clean with more than 3 (default) parameters
+    "eslint/max-params": ["error", { max: 8 }], // Real world code can still be clean with more than 3 (default) parameters
     "vitest/no-importing-vitest-globals": "off", // Conflict with vitest/prefer-importing-vitest-globals; both are enabled by "style": "error", causing both importing and omitting Vitest globals to fail.
   },
-  "overrides": [
+  overrides: [
     {
-      "files": ["**/*.config.ts"],
-      "rules": {
+      files: ["*.config.ts"],
+      rules: {
+        "import/consistent-type-specifier-style": ["error", "prefer-top-level"], // Otherwise, parsing fails.
         "import/no-default-export": "off", // Commonly required
       },
     },
   ],
-}
+} satisfies OxlintConfig;
+
+export const effect = {
+  rules: {
+    "eslint/func-names": "off", // E.g., unnamed generator function are idiomatic.
+    "eslint/new-cap": [
+      "error",
+      {
+        capIsNewExceptions: ["Service", "Port"],
+      },
+    ],
+    "unicorn/no-array-method-this-argument": "off", // E.g., Effect.map()
+  },
+} satisfies OxlintConfig;

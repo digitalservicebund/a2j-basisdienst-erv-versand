@@ -1,0 +1,10 @@
+{
+  "$schema": "https://www.schemastore.org/package.json",
+  "name": "oxlint-configuration",
+  "private": true,
+  "description": "Shared Oxlint configuration files for the packages in the whole workspace.",
+  "type": "module",
+  "exports": {
+    ".": "./configurations.ts"
+  }
+}

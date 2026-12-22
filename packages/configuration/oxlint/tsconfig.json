@@ -1,0 +1,15 @@
+{
+  "$schema": "https://www.schemastore.org/tsconfig.json",
+  "extends": "typescript-configuration/base.json",
+  "compilerOptions": {
+    "module": "ESNext",
+    "moduleResolution": "bundler",
+    "types": ["node"],
+    "paths": {
+      "oxlint": [
+        "../../../.devbox/nix/profile/default/lib/oxlint/dist/index.d.ts"
+      ]
+    }
+  },
+  "include": ["./configurations.ts"]
+}

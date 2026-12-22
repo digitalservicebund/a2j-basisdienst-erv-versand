@@ -21,6 +21,9 @@ catalogs:
     effect:
       specifier: ^4.2.1
       version: 4.2.1
+    oxlint-configuration:
+      specifier: workspace:*
+      version: workspace:*
     typescript:
       specifier: ^7.0.2
       version: 7.1.2
@@ -45,6 +48,9 @@ importers:
       '@types/node':
         specifier: 'catalog:'
         version: 26.6.12
+      oxlint-configuration:
+        specifier: 'catalog:'
+        version: link:configuration/oxlint
       typescript-configuration:
         specifier: 'catalog:'
         version: link:configuration/typescript
@@ -70,6 +76,9 @@ importers:
       '@types/node':
         specifier: 'catalog:'
         version: 26.6.12
+      oxlint-configuration:
+        specifier: 'catalog:'
+        version: link:../../configuration/oxlint
       typescript-configuration:
         specifier: 'catalog:'
         version: link:../../configuration/typescript
@@ -98,6 +107,8 @@ importers:
       vitest-configuration:
         specifier: 'catalog:'
         version: link:../../configuration/vitest
+
+  configuration/oxlint: {}
 
   configuration/typescript: {}
 

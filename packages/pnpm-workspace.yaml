@@ -20,3 +20,4 @@ catalog:
   "@effect/platform-node": ^4.2.1
   typescript-configuration: workspace:*
   vitest-configuration: workspace:*
+  oxlint-configuration: workspace:*

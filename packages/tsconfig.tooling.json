@@ -4,7 +4,11 @@
   "compilerOptions": {
     "module": "ESNext",
     "moduleResolution": "bundler",
-    "types": ["node"]
+    "allowImportingTsExtensions": true,
+    "types": ["node"],
+    "paths": {
+      "oxlint": ["../.devbox/nix/profile/default/lib/oxlint/dist/index.d.ts"]
+    }
   },
-  "include": ["vitest.config.ts"]
+  "include": ["./**/*.config.ts"]
 }

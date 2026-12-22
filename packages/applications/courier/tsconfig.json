@@ -3,6 +3,5 @@
   "extends": ["typescript-configuration/nodejs-application.json"],
   "compilerOptions": {
     "types": ["node", "vitest/importMeta"]
-  },
-  "include": ["./src/", "./vitest.config.ts"]
+  }
 }

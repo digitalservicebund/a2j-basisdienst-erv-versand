@@ -75,3 +75,4 @@ Taskfile(s?)
 subtree
 namespaced
 namespaces
+globals

@@ -23,6 +23,7 @@
   "devDependencies": {
     "@effect/vitest": "catalog:",
     "@types/node": "catalog:",
+    "oxlint-configuration": "catalog:",
     "typescript-configuration": "catalog:",
     "vitest": "catalog:",
     "vitest-configuration": "catalog:"
