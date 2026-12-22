@@ -1,0 +1,13 @@
+{
+  "$schema": "https://www.schemastore.org/package.json",
+  "name": "vitest-configuration",
+  "private": true,
+  "description": "Shared Vitest configuration files for the packages in the whole workspace.",
+  "type": "module",
+  "exports": {
+    ".": "./configurations.ts"
+  },
+  "dependencies": {
+    "vitest": "catalog:"
+  }
+}

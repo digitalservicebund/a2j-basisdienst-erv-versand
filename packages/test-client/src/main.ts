@@ -12,7 +12,10 @@ async function runTests(): Promise<void> {
 
   const runningVitestInstance = await startVitest([], {
     run: true,
-    configLoader: "native",
+    config: false,
+    include: ["./src/**/*.test.ts"],
+    testTimeout: 5 * 60 * 1000, // 5 minutes
+    fsModuleCache: false, // Does not work when bundled into OCI image due to read-only restrictions.
   });
 
   await runningVitestInstance?.close();

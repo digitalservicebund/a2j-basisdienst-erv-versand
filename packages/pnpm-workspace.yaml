@@ -16,3 +16,4 @@ catalog:
   "@effect/vitest": ^4.2.1
   "@effect/platform-node": ^4.2.1
   typescript-configuration: workspace:*
+  vitest-configuration: workspace:*

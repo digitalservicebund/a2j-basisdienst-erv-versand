@@ -30,6 +30,9 @@ catalogs:
     vitest:
       specifier: ^5.1.2
       version: 5.1.2
+    vitest-configuration:
+      specifier: workspace:*
+      version: workspace:*
 
 importers:
 
@@ -73,6 +76,9 @@ importers:
       vitest:
         specifier: 'catalog:'
         version: 5.1.2(@types/node@26.6.12)(vite@8.4.5(@types/node@26.6.12))
+      vitest-configuration:
+        specifier: 'catalog:'
+        version: link:../vitest-configuration
 
   test-client:
     dependencies:
@@ -89,8 +95,17 @@ importers:
       typescript-configuration:
         specifier: 'catalog:'
         version: link:../typescript-configuration
+      vitest-configuration:
+        specifier: 'catalog:'
+        version: link:../vitest-configuration
 
   typescript-configuration: {}
+
+  vitest-configuration:
+    dependencies:
+      vitest:
+        specifier: 'catalog:'
+        version: 5.1.2(@types/node@26.6.12)(vite@8.4.5(@types/node@26.6.12))
 
 packages:
 
