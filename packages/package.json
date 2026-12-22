@@ -2,12 +2,16 @@
   "$schema": "https://www.schemastore.org/package.json",
   "name": "pnpm-workspace-root",
   "private": true,
+  "type": "module",
   "engines": {
     "node": "26.11.1",
     "pnpm": "12.9.0"
   },
   "dependencies": {
-    "amqplib": "catalog:",
     "typescript": "catalog:"
+  },
+  "devDependencies": {
+    "@types/node": "catalog:",
+    "vitest": "catalog:"
   }
 }

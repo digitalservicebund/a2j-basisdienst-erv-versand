@@ -41,6 +41,11 @@ tasks:
       - github:fix
       - packages:fix
 
+  test:
+    desc: run executable test suites to dynamically verify business logic etc.
+    deps:
+      - packages:test
+
   build:
     desc: build all deployable components and scan them for vulnerabilities (e.g., container images)
     deps:
@@ -70,6 +75,7 @@ tasks:
     deps:
       - check
       - build
+      - test
 
   verify:codebase-health:
     desc: verify health of full codebase for external dependencies impacts (e.g. vulnerabilities)

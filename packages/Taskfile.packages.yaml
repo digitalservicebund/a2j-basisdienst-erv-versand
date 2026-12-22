@@ -52,6 +52,12 @@ tasks:
     dir: "{{ .TASKFILE_DIR }}"
     cmd: oxlint --fix --fix-suggestions --no-error-on-unmatched-pattern {{ .FILTERED_FILES | default "." }}
 
+  packages:test:
+    internal: true
+    deps: [setup:runtime-dependencies]
+    dir: "{{ .TASKFILE_DIR }}"
+    cmd: pnpm exec vitest
+
   packages:build:
     internal: true
     preconditions:
@@ -484,6 +490,9 @@ tasks:
 vars:
   COMPONENTS:
     map:
+      courier:
+        packageDirectoryName: courier
+        repositoryInContainerRegistry: ghcr.io/digitalservicebund/a2j-basisdienst-erv-versand-courier
       test-client:
         packageDirectoryName: test-client
         repositoryInContainerRegistry: ghcr.io/digitalservicebund/a2j-basisdienst-erv-versand-test-client

@@ -17,7 +17,7 @@
     "noImplicitOverride": true,
     "noImplicitReturns": true,
     "noPropertyAccessFromIndexSignature": true,
-    "types": ["node"]
+    "types": ["node", "vitest/importMeta"]
   },
   "include": ["./src/"]
 }
