@@ -75,7 +75,7 @@ components:
           messageType: de.justiz.basisdienst.erv.send-egvp-example-message-failed.v1
       contentType: application/problem+json
       payload:
-        $ref: "./schemas/send-egvp-message-failed.v1.yaml"
+        $ref: "./schemas/send-egvp-example-message-failed.v1.yaml"
       traits:
         - $ref: "#/components/messageTraits/ReplyMessageV1"
 

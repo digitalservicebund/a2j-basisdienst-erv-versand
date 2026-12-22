@@ -48,5 +48,5 @@ examples:
     errors:
       - pointer: "#/attachments/2/name"
         detail: Required property is missing.
-      - pointer: "#/xjustizNachricht/dataReference"
+      - pointer: "#/xjustizNachricht/uri"
         detail: Value is not a valid HTTPS URI.
