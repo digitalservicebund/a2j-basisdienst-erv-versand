@@ -23,7 +23,6 @@ channels:
     summary: Exchange where request messages are published to by all clients.
     description: >
       Reply messages will be routed back to clients via the "replies" channel.
-    address: requests
     bindings:
       amqp:
         is: routingKey
