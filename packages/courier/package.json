@@ -16,6 +16,8 @@
     "./src/"
   ],
   "dependencies": {
+    "@effect/platform-node": "catalog:",
+    "amqplib": "catalog:",
     "effect": "catalog:"
   },
   "devDependencies": {

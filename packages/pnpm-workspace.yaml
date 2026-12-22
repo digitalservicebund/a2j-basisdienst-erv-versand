@@ -14,3 +14,4 @@ catalog:
   amqplib: ^2.4.3
   effect: ^4.2.1
   "@effect/vitest": ^4.2.1
+  "@effect/platform-node": ^4.2.1

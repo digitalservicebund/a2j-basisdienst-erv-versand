@@ -19,5 +19,5 @@
     "noPropertyAccessFromIndexSignature": true,
     "types": ["node", "vitest/importMeta"]
   },
-  "include": ["./src/"]
+  "include": ["./src/", "./vitest.config.ts"]
 }

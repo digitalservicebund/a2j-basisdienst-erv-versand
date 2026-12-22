@@ -1,22 +1,14 @@
-import { Console, Effect } from "effect";
+import { HealthServer, StartupProbe } from "./health.ts";
+import { Effect } from "effect";
+import { NodeRuntime } from "@effect/platform-node";
 
-const main = Console.log("Hello World!");
+const application = Effect.gen(function* () {
+  const probe = yield* StartupProbe;
+  yield* probe.markReady;
+  yield* Effect.never;
+});
 
-if (!import.meta.vitest) {
-  Effect.runSync(main);
-}
+const main = application.pipe(Effect.provide(HealthServer));
 
-if (import.meta.vitest) {
-  const { describe, expect } = import.meta.vitest;
-  const { it } = await import("@effect/vitest");
-  const { TestConsole } = await import("effect/testing");
-
-  describe("Courier", () => {
-    it.effect("prints Hello World", () =>
-      Effect.gen(function* () {
-        yield* main;
-        expect(yield* TestConsole.logLines).toEqual(["Hello World!"]);
-      }),
-    );
-  });
-}
+// oxlint-disable-next-line vitest/require-hook -- false positive
+NodeRuntime.runMain(main);
