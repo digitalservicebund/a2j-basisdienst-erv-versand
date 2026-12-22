@@ -1,0 +1,9 @@
+{
+  "$schema": "https://www.schemastore.org/package.json",
+  "name": "typescript-configuration",
+  "private": true,
+  "description": "Shared TypeScript configuration files for the packages in the whole workspace.",
+  "files": [
+    "*.json"
+  ]
+}

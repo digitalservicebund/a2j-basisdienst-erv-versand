@@ -24,6 +24,9 @@ catalogs:
     typescript:
       specifier: ^7.0.2
       version: 7.1.2
+    typescript-configuration:
+      specifier: workspace:*
+      version: workspace:*
     vitest:
       specifier: ^5.1.2
       version: 5.1.2
@@ -39,6 +42,9 @@ importers:
       '@types/node':
         specifier: 'catalog:'
         version: 26.6.12
+      typescript-configuration:
+        specifier: 'catalog:'
+        version: link:typescript-configuration
       vitest:
         specifier: 'catalog:'
         version: 5.1.2(@types/node@26.6.12)(vite@8.4.5(@types/node@26.6.12))
@@ -61,6 +67,9 @@ importers:
       '@types/node':
         specifier: 'catalog:'
         version: 26.6.12
+      typescript-configuration:
+        specifier: 'catalog:'
+        version: link:../typescript-configuration
       vitest:
         specifier: 'catalog:'
         version: 5.1.2(@types/node@26.6.12)(vite@8.4.5(@types/node@26.6.12))
@@ -77,6 +86,11 @@ importers:
       '@types/node':
         specifier: 'catalog:'
         version: 26.6.12
+      typescript-configuration:
+        specifier: 'catalog:'
+        version: link:../typescript-configuration
+
+  typescript-configuration: {}
 
 packages:
 
