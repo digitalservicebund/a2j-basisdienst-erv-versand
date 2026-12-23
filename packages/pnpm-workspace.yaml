@@ -10,5 +10,5 @@ catalogPrune: true
 catalog:
   typescript: ^7.0.2
   vitest: ^5.1.2
-  "@types/node": ^26.6.11
-  amqplib: ^2.4.3
+  "@types/node": ^26.6.12
+  amqplib: ^2.4.4
