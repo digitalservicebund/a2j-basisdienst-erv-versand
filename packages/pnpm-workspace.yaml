@@ -14,10 +14,10 @@ catalog:
   typescript: ^7.0.2
   vitest: ^5.1.2
   "@types/node": ^26.6.11
-  amqplib: ^2.4.3
-  effect: ^4.2.1
-  "@effect/vitest": ^4.2.1
-  "@effect/platform-node": ^4.2.1
+  amqplib: ^2.4.5
+  effect: ^4.2.2
+  "@effect/vitest": ^4.2.2
+  "@effect/platform-node": ^4.2.2
   typescript-configuration: workspace:*
   vitest-configuration: workspace:*
   oxlint-configuration: workspace:*
